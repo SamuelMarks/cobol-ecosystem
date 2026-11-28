@@ -1,0 +1,165 @@
+# ==============================================================================
+# .editorconfig — https://editorconfig.org
+# Unified formatting & encoding rules for the cobol-ecosystem monorepo
+# Covers: cdd-cobol, cobol-serde, cobol-abstract-http, cobol-orm
+# ==============================================================================
+
+root = true
+
+# ------------------------------------------------------------------------------
+# 1. Global Defaults (UTF-8, LF, space indentation, final newline)
+# ------------------------------------------------------------------------------
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+tab_width = 4
+
+# ------------------------------------------------------------------------------
+# 2. ISO C89 / C90 FFI Facades, Generated Shims & Headers
+# Matches .clang-format across cobol-serde, cobol-abstract-http & cobol-orm
+# ------------------------------------------------------------------------------
+[*.{c,h}]
+indent_style = space
+indent_size = 2
+tab_width = 2
+max_line_length = 80
+
+# ------------------------------------------------------------------------------
+# 3. COBOL Source Programs & Copybooks (COBOL-60 through COBOL-2023)
+# Default Fixed-80 Reference Format:
+#   Cols 01-06: Sequence Number Area
+#   Col  07   : Indicator Area ('*', '/', '-', 'D', or ' ')
+#   Cols 08-11: Area A (divisions, sections, paragraphs, 01/77 levels)
+#   Cols 12-72: Area B (statements, 02-49/66/88 items, 4-space nesting)
+#   Cols 73-80: Identification Area (enforced via cobc -Wcolumn-overflow)
+# ------------------------------------------------------------------------------
+[*.{cbl,cob,CBL,COB,cpy,CPY,pco,sqb}]
+indent_style = space
+indent_size = 4
+tab_width = 4
+max_line_length = 72
+
+# Strict Fixed-80 (72-column) paths across all four subprojects
+[{cdd-cobol/**,**/cobol/fixed/**,**/copybooks/fixed/**,**/generated/fixed/**,**/examples/fixed/**,**/copybooks/era/**,**/cobol/era/cobol60/**,**/cobol/era/cobol61/**,**/cobol/era/cobol61x/**,**/cobol/era/cobol65/**,**/cobol/era/cobol68/**,**/cobol/era/cobol74/**,**/cobol/era/cobol85/**,**/cobol/era/cobol2002/**,**/dialects/cobol60/**,**/dialects/cobol61/**,**/dialects/cobol61ext/**,**/dialects/cobol65/**,**/dialects/cobol68/**,**/dialects/cobol74/**,**/tests/cobol/test_e2e_fixed.cbl}]
+indent_style = space
+indent_size = 4
+tab_width = 4
+max_line_length = 72
+
+# Modern Free-Format COBOL (COBOL-2002 / COBOL-2014 / COBOL-2023) paths
+[{**/cobol/free/**,**/copybooks/free/**,**/generated/free/**,**/examples/free/**,**/cobol/era/cobol2014/**,**/cobol/era/cobol2023/**,cobol-abstract-http/src/dialects/cobol20*/*.{cbl,cpy},cobol-abstract-http/include/dialects/cobol20*/*.cpy,cobol-abstract-http/generated/*.cbl,cobol-serde/tests/cobol/test_e2e_free.cbl,cobol-serde/tests/cobol/TTOOLS.cbl,cobol-serde/tools/*.cbl,cobol-orm/tests/cobol/test_e2e_free.cbl}]
+indent_style = space
+indent_size = 4
+tab_width = 4
+max_line_length = 120
+
+# ------------------------------------------------------------------------------
+# 4. Golden Test Fixtures & Raw Stdio Streams
+# Preserve 100% of whitespace, trailing spaces, sequence numbers & card tags
+# ------------------------------------------------------------------------------
+[**/tests/fixtures/**]
+trim_trailing_whitespace = false
+max_line_length = off
+
+[*.{stdin,stdout,stderr}]
+trim_trailing_whitespace = false
+max_line_length = off
+
+[*.crlf]
+end_of_line = crlf
+trim_trailing_whitespace = false
+max_line_length = off
+
+# ------------------------------------------------------------------------------
+# 5. Build Systems: Makefiles, CMake, Doxygen & SQL Migrations
+# ------------------------------------------------------------------------------
+# GNU Make requires literal TAB recipe prefixes
+[{Makefile,GNUmakefile,makefile,*.mk}]
+indent_style = tab
+indent_size = 4
+tab_width = 4
+
+[{CMakeLists.txt,*.cmake,*.cmake.in}]
+indent_style = space
+indent_size = 2
+tab_width = 2
+
+[{Doxyfile,Doxyfile.in}]
+indent_style = space
+indent_size = 2
+tab_width = 2
+
+[*.sql]
+indent_style = space
+indent_size = 2
+tab_width = 2
+
+# ------------------------------------------------------------------------------
+# 6. Python, POSIX Shell & Windows Scripts
+# ------------------------------------------------------------------------------
+[*.py]
+indent_style = space
+indent_size = 4
+tab_width = 4
+max_line_length = 100
+
+[*.{sh,bash,zsh}]
+indent_style = space
+indent_size = 2
+tab_width = 2
+shell_variant = bash
+
+[cdd-cobol/scripts/*.sh]
+indent_style = space
+indent_size = 4
+tab_width = 4
+shell_variant = bash
+
+[*.{bat,cmd,ps1}]
+end_of_line = crlf
+indent_style = space
+indent_size = 4
+tab_width = 4
+
+# ------------------------------------------------------------------------------
+# 7. JSON, JSON Schema, YAML & Configuration Files
+# ------------------------------------------------------------------------------
+[*.{json,jsonl,ndjson}]
+indent_style = space
+indent_size = 2
+tab_width = 2
+
+[*.{yml,yaml}]
+indent_style = space
+indent_size = 2
+tab_width = 2
+
+[*.{toml,ini,cfg,conf,properties}]
+indent_style = space
+indent_size = 2
+tab_width = 2
+
+[{.editorconfig,.gitattributes,.gitignore,.clang-format,.cppcheck}]
+indent_style = space
+indent_size = 2
+tab_width = 2
+
+# ------------------------------------------------------------------------------
+# 8. Markdown & Plain-Text Documentation
+# Preserve trailing double-spaces used for Markdown hard line breaks
+# ------------------------------------------------------------------------------
+[*.{md,markdown}]
+indent_style = space
+indent_size = 2
+tab_width = 2
+trim_trailing_whitespace = false
+max_line_length = off
+
+[*.{txt,rst,adoc}]
+indent_style = space
+indent_size = 2
+tab_width = 2

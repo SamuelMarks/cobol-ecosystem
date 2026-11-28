@@ -1,0 +1,1114 @@
+# @file .github/workflows/ci.yml
+# @brief Monorepo Continuous Integration, Multi-OS Testing, 100% Quality-Gate
+#        Enforcement, and Multi-Platform GitHub Release Pipeline for
+#        cobol-ecosystem (cdd-cobol, cobol-serde, cobol-abstract-http, cobol-orm).
+
+name: CI & Release
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Optional tag name (e.g. v0.1.0) for manual release packaging dry-run"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # ============================================================================
+  # STAGE 1 — LINTING, FORMATTING, FFI ZERO-DRIFT, STATIC ANALYSIS & 100% DOCS
+  # ============================================================================
+
+  lint-repo:
+    name: "Lint [1/5]: Monorepo Hygiene, YAML, Shell, JSON & Docs"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout cobol-ecosystem
+        uses: actions/checkout@v7
+
+      - name: Install linting toolchains & actionlint
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends jq python3 shellcheck yamllint
+          act_dir="${RUNNER_TEMP}/actionlint-bin"
+          mkdir -p "${act_dir}"
+          bash <(curl -fsSL "https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash") latest "${act_dir}"
+          echo "${act_dir}" >> "${GITHUB_PATH}"
+
+      - name: Verify git whitespace rules (.gitattributes) & UTF-8 / LF hygiene
+        run: |
+          set -euo pipefail
+          EMPTY_TREE="$(git hash-object -t tree /dev/null)"
+          git diff --check "${EMPTY_TREE}" HEAD
+
+      - name: Lint root GitHub Actions workflows (actionlint & yamllint)
+        run: |
+          set -euo pipefail
+          actionlint -color .github/workflows/*.yml
+          yamllint -d "{extends: default, rules: {document-start: disable, line-length: disable, truthy: {check-keys: false}}}" \
+            .github/workflows/ \
+            cdd-cobol/.pre-commit-config.yaml \
+            cobol-abstract-http/.pre-commit-config.yaml \
+            cobol-orm/.pre-commit-config.yaml \
+            cobol-serde/.pre-commit-config.yaml
+
+      - name: Lint all shell scripts across subprojects (ShellCheck)
+        run: |
+          set -euo pipefail
+          shellcheck --severity=warning \
+            cdd-cobol/scripts/*.sh \
+            cobol-abstract-http/scripts/*.sh \
+            cobol-orm/scripts/*.sh \
+            cobol-serde/scripts/*.sh
+
+      - name: Validate all tracked JSON files
+        run: |
+          set -euo pipefail
+          count=0
+          while IFS= read -r jf; do
+            [ -z "${jf}" ] && continue
+            jq empty "${jf}"
+            count=$((count + 1))
+          done < <(git ls-files '*.json')
+          echo "[OK] Validated ${count} JSON file(s)."
+
+      - name: Verify root Markdown links, anchors & Mermaid syntax
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, re, sys
+
+          def gh_slug(text):
+              s = re.sub(r'`', '', text.strip())
+              s = re.sub(r'\[([^\]]+)\]\([^\)]+\)', r'\1', s).lower()
+              s = re.sub(r'[^\w\s-]', '', s)
+              return re.sub(r' ', '-', s)
+
+          errors = []
+          for fname in ("README.md", "ARCHITECTURE.md", "USAGE.md"):
+              with open(fname, "r", encoding="utf-8") as fh:
+                  content = fh.read()
+              lines = content.splitlines()
+              slugs = set()
+              in_code = False
+              for line in lines:
+                  if line.strip().startswith("```"):
+                      in_code = not in_code
+                      continue
+                  if not in_code:
+                      m = re.match(r'^#{1,6}\s+(.+)$', line)
+                      if m:
+                          slugs.add(gh_slug(m.group(1)))
+              if in_code:
+                  errors.append(f"{fname}: unclosed fenced code block")
+              in_code = False
+              for idx, line in enumerate(lines, 1):
+                  if line.strip().startswith("```"):
+                      in_code = not in_code
+                      continue
+                  if in_code:
+                      continue
+                  for m in re.finditer(r'!?\[([^\]]*)\]\(([^)]+)\)', line):
+                      target = m.group(2).strip()
+                      if target.startswith(("http://", "https://", "mailto:")):
+                          continue
+                      if target.startswith("#"):
+                          if target[1:] not in slugs:
+                              errors.append(f"{fname}:{idx}: broken anchor {target}")
+                      else:
+                          path_part = target.partition("#")[0]
+                          if not os.path.exists(path_part):
+                              errors.append(f"{fname}:{idx}: missing path {target}")
+          if errors:
+              for e in errors:
+                  print(f"ERROR: {e}", file=sys.stderr)
+              sys.exit(1)
+          print("[OK] Root Markdown documentation links and anchors verified.")
+          PY
+
+  lint-cdd-cobol:
+    name: "Lint [2/5]: cdd-cobol (Format, Strict COBOL-85, 100% Docs & Types)"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout cobol-ecosystem
+        uses: actions/checkout@v7
+
+      - name: Install GnuCOBOL & linting dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential gnucobol jq python3 shellcheck
+
+      - name: Run cdd-cobol policy, formatting, build, 100% doc & strong-type gates
+        working-directory: cdd-cobol
+        run: |
+          set -euo pipefail
+          make check-git-policy
+          python3 scripts/format-code.py --check
+          make build-tools build-sdk build-cli
+          make doc-check
+          python3 scripts/update-readme-shields.py --doc --check
+          make type-check
+
+  lint-cobol-serde:
+    name: "Lint [3/5]: cobol-serde (Format, FFI Drift, Cppcheck, libclang & 100% Docs)"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout cobol-ecosystem
+        uses: actions/checkout@v7
+
+      - name: Checkout upstream cdd-c
+        uses: actions/checkout@v7
+        with:
+          repository: SamuelMarks/cdd-c
+          path: cdd-c
+
+      - name: Install C89, GnuCOBOL, Doxygen, Cppcheck & Python lint toolchains
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build gcc clang-format gnucobol \
+            cppcheck doxygen python3-venv python3-pip
+          python3 -m venv "${RUNNER_TEMP}/ci-venv"
+          "${RUNNER_TEMP}/ci-venv/bin/python" -m pip install --upgrade pip libclang pytest ruff mypy
+          echo "${RUNNER_TEMP}/ci-venv/bin" >> "${GITHUB_PATH}"
+
+      - name: Build upstream cdd-c CLI for zero-drift FFI check
+        run: |
+          set -euo pipefail
+          cat > "${RUNNER_TEMP}/cdd_top.cmake" <<'EOF'
+          function(_cdd_disable_werror)
+            foreach(_t c_cdd_internal_flags c_str_span_compiler_flags)
+              if(TARGET ${_t})
+                target_compile_options(${_t} INTERFACE -Wno-error)
+              endif()
+            endforeach()
+          endfunction()
+          cmake_language(DEFER CALL _cdd_disable_werror)
+          EOF
+          cmake -S cdd-c -B cdd-c/build \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_PROJECT_INCLUDE="${RUNNER_TEMP}/cdd_top.cmake" \
+            -DCMAKE_C_FLAGS="-O0 -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0" \
+            -DBUILD_TESTING=OFF \
+            -DC_CDD_BUILD_TESTS=OFF \
+            -DCDD_DEPS=FETCHCONTENT
+          cmake --build cdd-c/build --parallel 4
+          CDD_EXE="$(find cdd-c/build -type f -name 'cdd-c' -perm -111 | head -n 1)"
+          test -n "${CDD_EXE}"
+          mkdir -p cdd-c/bin
+          cp "${CDD_EXE}" cdd-c/bin/cdd-c
+          chmod +x cdd-c/bin/cdd-c
+
+      - name: Verify formatting, fixed-80 margins, FFI zero-drift, static analysis & 100% docs
+        working-directory: cobol-serde
+        run: |
+          set -euo pipefail
+          python3 scripts/format_code.py --check
+          python3 scripts/free_to_fixed80.py --verify \
+            generated/fixed copybooks/fixed cobol/fixed \
+            copybooks/era/cobol_serde_display_ca.cpy \
+            copybooks/era/cobol60 copybooks/era/cobol61 copybooks/era/cobol61x \
+            copybooks/era/cobol65 copybooks/era/cobol68 copybooks/era/cobol74 \
+            copybooks/era/cobol85 copybooks/era/cobol2002 examples/fixed
+          ./scripts/generate_bindings.sh --check
+          cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          cmake --build build --parallel 4
+          cppcheck --error-exitcode=1 --enable=warning,performance,portability --std=c89 \
+            --suppressions-list=.cppcheck -I include -I src -I src/generated include src
+          python3 scripts/check_enum_returns_clang.py -p build include src
+          python3 scripts/check_no_discard_void_clang.py --no-default-exceptions -p build include src tests
+          python3 scripts/check_c_docs.py
+          python3 scripts/check_py_docs.py
+          ruff check scripts tests/python
+          mypy --ignore-missing-imports scripts tests/python
+          build/bin/csrd-doc-check
+          python3 scripts/check_cobol_docs.py copybooks cobol generated tools tests/cobol examples
+          build/bin/csrd-type-check
+          build/bin/csrd-lint
+
+  lint-cobol-abstract-http:
+    name: "Lint [4/5]: cobol-abstract-http (Format, FFI Drift, Cppcheck, Types & 100% Docs)"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout cobol-ecosystem
+        uses: actions/checkout@v7
+
+      - name: Checkout upstream c-abstract-http
+        uses: actions/checkout@v7
+        with:
+          repository: SamuelMarks/c-abstract-http
+          path: c-abstract-http
+
+      - name: Checkout upstream cdd-c
+        uses: actions/checkout@v7
+        with:
+          repository: SamuelMarks/cdd-c
+          path: cdd-c
+
+      - name: Install native & Python lint toolchains
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build gnucobol doxygen cppcheck \
+            shellcheck libcurl4-openssl-dev python3-venv python3-pip
+          python3 -m venv "${RUNNER_TEMP}/ci-venv"
+          "${RUNNER_TEMP}/ci-venv/bin/python" -m pip install --upgrade pip libclang clang-format ruff
+          echo "${RUNNER_TEMP}/ci-venv/bin" >> "${GITHUB_PATH}"
+
+      - name: Build upstream cdd-c CLI for regen-ffi-check
+        run: |
+          set -euo pipefail
+          cat > "${RUNNER_TEMP}/cdd_top.cmake" <<'EOF'
+          function(_cdd_disable_werror)
+            foreach(_t c_cdd_internal_flags c_str_span_compiler_flags)
+              if(TARGET ${_t})
+                target_compile_options(${_t} INTERFACE -Wno-error)
+              endif()
+            endforeach()
+          endfunction()
+          cmake_language(DEFER CALL _cdd_disable_werror)
+          EOF
+          cmake -S cdd-c -B cdd-c/build \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_PROJECT_INCLUDE="${RUNNER_TEMP}/cdd_top.cmake" \
+            -DCMAKE_C_FLAGS="-O0 -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0" \
+            -DBUILD_TESTING=OFF \
+            -DC_CDD_BUILD_TESTS=OFF \
+            -DCDD_DEPS=FETCHCONTENT
+          cmake --build cdd-c/build --parallel 4
+          CDD_EXE="$(find cdd-c/build -type f -name 'cdd-c' -perm -111 | head -n 1)"
+          test -n "${CDD_EXE}"
+          mkdir -p cdd-c/bin
+          cp "${CDD_EXE}" cdd-c/bin/cdd-c
+          chmod +x cdd-c/bin/cdd-c
+
+      - name: Run formatting, FFI drift check, 7-step lint pipeline & Cppcheck
+        working-directory: cobol-abstract-http
+        run: |
+          set -euo pipefail
+          python3 scripts/format-code.py --check
+          make regen-ffi-check
+          bash scripts/run-lint.sh
+          cppcheck --enable=warning,portability --std=c89 --error-exitcode=1 \
+            --inline-suppr --suppress=missingIncludeSystem --suppress=unusedFunction \
+            -UC_ABSTRACT_HTTP_IMPLEMENTATION \
+            -I include -I generated -I ../c-abstract-http/include \
+            src/ffi tools/cah_tool_io.c
+
+  lint-cobol-orm:
+    name: "Lint [5/5]: cobol-orm (Format, FFI Drift, Cppcheck, libclang & 100% Docs)"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout cobol-ecosystem
+        uses: actions/checkout@v7
+
+      - name: Checkout upstream c-orm
+        uses: actions/checkout@v7
+        with:
+          repository: SamuelMarks/c-orm
+          path: c-orm
+
+      - name: Checkout upstream cdd-c
+        uses: actions/checkout@v7
+        with:
+          repository: SamuelMarks/cdd-c
+          path: cdd-c
+
+      - name: Install C89, GnuCOBOL, Doxygen, Cppcheck & libclang toolchains
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build gcc clang-format gnucobol \
+            cppcheck doxygen python3-clang libclang-dev
+
+      - name: Build upstream cdd-c CLI for zero-drift FFI check
+        run: |
+          set -euo pipefail
+          cat > "${RUNNER_TEMP}/cdd_top.cmake" <<'EOF'
+          function(_cdd_disable_werror)
+            foreach(_t c_cdd_internal_flags c_str_span_compiler_flags)
+              if(TARGET ${_t})
+                target_compile_options(${_t} INTERFACE -Wno-error)
+              endif()
+            endforeach()
+          endfunction()
+          cmake_language(DEFER CALL _cdd_disable_werror)
+          EOF
+          cmake -S cdd-c -B cdd-c/build \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_PROJECT_INCLUDE="${RUNNER_TEMP}/cdd_top.cmake" \
+            -DCMAKE_C_FLAGS="-O0 -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0" \
+            -DBUILD_TESTING=OFF \
+            -DC_CDD_BUILD_TESTS=OFF \
+            -DCDD_DEPS=FETCHCONTENT
+          cmake --build cdd-c/build --parallel 4
+          CDD_EXE="$(find cdd-c/build -type f -name 'cdd-c' -perm -111 | head -n 1)"
+          test -n "${CDD_EXE}"
+          mkdir -p cdd-c/bin
+          cp "${CDD_EXE}" cdd-c/bin/cdd-c
+          chmod +x cdd-c/bin/cdd-c
+
+      - name: Verify formatting, fixed-80 margins, FFI drift, static analysis & 100% docs
+        working-directory: cobol-orm
+        run: |
+          set -euo pipefail
+          ./scripts/generate_bindings.sh --check
+          cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          cmake --build build --parallel 4
+          clang-format --dry-run --Werror include/*.h src/*.h src/cobol_orm_*.c tests/c/*.c
+          cppcheck --enable=warning,style,performance,portability --std=c89 --error-exitcode=1 \
+            --inline-suppr --suppress=missingIncludeSystem --suppress=unusedFunction \
+            -I include -I src include src/cobol_orm_*.c
+          python3 scripts/generate_undercovered.py --doc
+          python3 scripts/check_enum_returns_clang.py include src -p build
+          python3 scripts/check_no_discard_void_clang.py include src -p build
+          python3 scripts/free_to_fixed80.py --verify \
+            generated/fixed copybooks/fixed cobol/fixed copybooks/era \
+            cobol/era/cobol60 cobol/era/cobol61 cobol/era/cobol61x \
+            cobol/era/cobol65 cobol/era/cobol68 cobol/era/cobol74 \
+            cobol/era/cobol85 cobol/era/cobol2002 \
+            tests/cobol/test_e2e_fixed.cbl examples/fixed
+
+  # ============================================================================
+  # STAGE 2 — CROSS-PLATFORM TESTING, 100% COVERAGE, ASAN/UBSAN & VALGRIND
+  # ============================================================================
+
+  test-cdd-cobol:
+    name: "Test [cdd-cobol]: ${{ matrix.target }}"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: linux-x86_64
+            run_coverage: true
+          - os: ubuntu-24.04-arm
+            target: linux-arm64
+            run_coverage: false
+          - os: macos-latest
+            target: macos-arm64
+            run_coverage: false
+    steps:
+      - name: Checkout cobol-ecosystem
+        uses: actions/checkout@v7
+
+      - name: Install GnuCOBOL & LCOV (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential gnucobol lcov python3
+
+      - name: Install GnuCOBOL & LCOV (macOS)
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          set -euo pipefail
+          brew list gnucobol >/dev/null 2>&1 || brew install gnucobol
+          brew list lcov >/dev/null 2>&1 || brew install lcov
+
+      - name: Build, smoke-test & run unit/10-dialect/sync/CLI suites
+        working-directory: cdd-cobol
+        run: |
+          set -euo pipefail
+          make all
+          ./bin/cdd-cobol --version
+          ./bin/cdd-cobol --help
+          make test
+
+      - name: Enforce 100% function, line & branch coverage
+        if: matrix.run_coverage
+        working-directory: cdd-cobol
+        run: |
+          set -euo pipefail
+          make coverage
+          python3 scripts/update-readme-shields.py --test --check
+
+  test-cobol-serde:
+    name: "Test [cobol-serde]: ${{ matrix.name }}"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x86_64 | GCC | 100% Coverage + ASan + Valgrind
+            os: ubuntu-24.04
+            cc: gcc
+            run_cov: true
+            run_valgrind: true
+          - name: Linux x86_64 | Clang | ASan
+            os: ubuntu-24.04
+            cc: clang
+            run_cov: false
+            run_valgrind: false
+          - name: macOS arm64 | AppleClang | 100% Coverage + ASan
+            os: macos-latest
+            cc: clang
+            run_cov: true
+            run_valgrind: false
+          - name: Windows x86_64 | MSYS2 MINGW64 LLP64
+            os: windows-latest
+            cc: gcc
+            run_cov: false
+            run_valgrind: false
+    steps:
+      - name: Checkout cobol-ecosystem
+        uses: actions/checkout@v7
+
+      - name: Checkout upstream cdd-c
+        uses: actions/checkout@v7
+        with:
+          repository: SamuelMarks/cdd-c
+          path: cdd-c
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build gcc clang gnucobol \
+            doxygen gcovr valgrind python3-venv python3-pip
+          python3 -m venv "${RUNNER_TEMP}/ci-venv"
+          "${RUNNER_TEMP}/ci-venv/bin/python" -m pip install --upgrade pip pytest coverage
+          echo "${RUNNER_TEMP}/ci-venv/bin" >> "${GITHUB_PATH}"
+
+      - name: Install macOS dependencies
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          set -euo pipefail
+          brew list cmake >/dev/null 2>&1 || brew install cmake
+          brew list gnucobol >/dev/null 2>&1 || brew install gnucobol
+          brew list gcovr >/dev/null 2>&1 || brew install gcovr
+          python3 -m venv "${RUNNER_TEMP}/ci-venv"
+          "${RUNNER_TEMP}/ci-venv/bin/python" -m pip install --upgrade pip pytest coverage
+          echo "${RUNNER_TEMP}/ci-venv/bin" >> "${GITHUB_PATH}"
+
+      - name: Install Windows MSYS2 MINGW64 toolchain
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-ninja
+            mingw-w64-x86_64-gnucobol
+            mingw-w64-x86_64-python
+
+      - name: Build & test Static + Shared + 10-Era + Examples + ASan (Linux & macOS)
+        if: runner.os != 'Windows'
+        working-directory: cobol-serde
+        env:
+          CC: ${{ matrix.cc }}
+          RUN_COV: ${{ matrix.run_cov }}
+          RUN_VALGRIND: ${{ matrix.run_valgrind }}
+        run: |
+          set -euo pipefail
+          cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          cmake --build build --parallel 4
+          ctest --test-dir build --output-on-failure
+          cmake -S . -B build-shared -DBUILD_SHARED_LIBS=ON
+          cmake --build build-shared --parallel 4
+          ctest --test-dir build-shared --output-on-failure
+          python3 -m pytest -q tests/python
+          if [ "${RUN_COV}" = "true" ]; then
+            ./scripts/run_coverage.sh
+            python3 scripts/update_shields.py --check
+          else
+            cmake -S . -B build-asan -DCOBOL_SERDE_ENABLE_ASAN=ON
+            cmake --build build-asan --parallel 4
+            ctest --test-dir build-asan --output-on-failure
+          fi
+          if [ "${RUN_VALGRIND}" = "true" ]; then
+            for tbin in build/tests/test_*; do
+              if [ -x "${tbin}" ] && [ ! -d "${tbin}" ]; then
+                valgrind --leak-check=full --error-exitcode=1 "${tbin}"
+              fi
+            done
+          fi
+
+      - name: Build & test LLP64 ABI + 10-Era + Examples (Windows MSYS2)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        working-directory: cobol-serde
+        run: |
+          set -euo pipefail
+          cmake -S . -B build -G Ninja
+          cmake --build build --parallel 4
+          PATH="${PWD}/build/src:${PWD}/build:${PATH}" ctest --test-dir build --output-on-failure
+
+  test-cobol-abstract-http:
+    name: "Test [cobol-abstract-http]: ${{ matrix.name }}"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x86_64 | GCC | Default + ASan + Valgrind + PyCov
+            os: ubuntu-24.04
+            cc: gcc
+            extra_cmake: ""
+            run_extra: true
+          - name: Linux x86_64 | Clang | Raw Sockets
+            os: ubuntu-24.04
+            cc: clang
+            extra_cmake: "-DC_ABSTRACT_HTTP_USE_RAW_SOCKETS=ON"
+            run_extra: false
+          - name: Linux arm64 | GCC | Default
+            os: ubuntu-24.04-arm
+            cc: gcc
+            extra_cmake: ""
+            run_extra: false
+          - name: macOS arm64 | AppleClang | Default
+            os: macos-latest
+            cc: clang
+            extra_cmake: ""
+            run_extra: false
+          - name: Windows x86_64 | MSYS2 UCRT64 LLP64
+            os: windows-latest
+            cc: gcc
+            extra_cmake: ""
+            run_extra: false
+    steps:
+      - name: Checkout cobol-ecosystem
+        uses: actions/checkout@v7
+
+      - name: Checkout upstream c-abstract-http
+        uses: actions/checkout@v7
+        with:
+          repository: SamuelMarks/c-abstract-http
+          path: c-abstract-http
+
+      - name: Install Linux toolchain & GnuCOBOL
+        if: runner.os == 'Linux'
+        env:
+          RUN_EXTRA: ${{ matrix.run_extra }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build gcc clang gnucobol \
+            libcurl4-openssl-dev valgrind python3-venv python3-pip
+          if [ "${RUN_EXTRA}" = "true" ]; then
+            python3 -m venv "${RUNNER_TEMP}/ci-venv"
+            "${RUNNER_TEMP}/ci-venv/bin/python" -m pip install --upgrade pip coverage
+            echo "${RUNNER_TEMP}/ci-venv/bin" >> "${GITHUB_PATH}"
+          fi
+
+      - name: Install macOS toolchain & GnuCOBOL
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          set -euo pipefail
+          brew list cmake >/dev/null 2>&1 || brew install cmake
+          brew list gnucobol >/dev/null 2>&1 || brew install gnucobol
+
+      - name: Install Windows MSYS2 UCRT64 toolchain & GnuCOBOL
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-gnucobol
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-curl
+            mingw-w64-ucrt-x86_64-python
+            findutils
+
+      - name: Build, test, verify install tree & sanitizers (Linux & macOS)
+        if: runner.os != 'Windows'
+        working-directory: cobol-abstract-http
+        env:
+          C_COMPILER: ${{ matrix.cc }}
+          EXTRA_CMAKE: ${{ matrix.extra_cmake }}
+          RUN_EXTRA: ${{ matrix.run_extra }}
+        run: |
+          set -euo pipefail
+          EXTRA_ARGS=()
+          if [ -n "${EXTRA_CMAKE}" ]; then
+            read -r -a EXTRA_ARGS <<< "${EXTRA_CMAKE}"
+          fi
+          cmake -S . -B build \
+            -DCMAKE_C_COMPILER="${C_COMPILER}" \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCOBOL_ABSTRACT_HTTP_BUILD_TESTING=ON \
+            -DCOBOL_ABSTRACT_HTTP_BUILD_CLI_TOOLS=ON \
+            -DCOBOL_ABSTRACT_HTTP_STRICT_LINT=ON \
+            "${EXTRA_ARGS[@]}"
+          cmake --build build --parallel 4
+          ctest --test-dir build --output-on-failure --parallel 4
+          cmake --install build --prefix stage
+          ./stage/bin/cah-doc-check
+          ./stage/bin/cah-type-check
+          ./stage/bin/cah-lint
+
+          if [ "${RUN_EXTRA}" = "true" ]; then
+            python3 -m coverage run --branch --source=scripts \
+              -m unittest discover -s tests/python -p "test_*.py"
+            python3 -m coverage report \
+              --include="*/scripts/format-code.py,*/scripts/check-py-quality.py,*/scripts/run-hooks.py,*/scripts/update-readme-shields.py,scripts/format-code.py,scripts/check-py-quality.py,scripts/run-hooks.py,scripts/update-readme-shields.py" \
+              --fail-under=100 --show-missing
+
+            ASAN_OPTIONS=detect_leaks=0:halt_on_error=1:allow_user_segv_handler=1 \
+            UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
+            bash -c '
+              set -euo pipefail
+              cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Debug -DCOBOL_ABSTRACT_HTTP_BUILD_TESTING=ON -DCOBOL_ABSTRACT_HTTP_ENABLE_ASAN=ON
+              cmake --build build-asan --parallel 4 --target test_cah_bridge
+              ctest --test-dir build-asan -R c89_bridge_suite --output-on-failure
+            '
+
+            cmake -S . -B build-valgrind -DCMAKE_BUILD_TYPE=Debug -DCOBOL_ABSTRACT_HTTP_BUILD_TESTING=ON
+            cmake --build build-valgrind --parallel 4 --target test_cah_bridge
+            valgrind --leak-check=full --show-leak-kinds=definite,possible --error-exitcode=1 \
+              ./build-valgrind/bin/test_cah_bridge
+          fi
+
+      - name: Sync LLP64 ABI, build, test & verify install tree (Windows MSYS2)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        working-directory: cobol-abstract-http
+        run: |
+          set -euo pipefail
+          COB_CFG_WIN="$(cygpath -m "$(dirname "$(command -v cobc)")/../share/gnucobol/config")"
+          export COB_CONFIG_DIR="${COB_CFG_WIN}"
+          python3 scripts/run-hooks.py sync-abi
+          cmake -G Ninja -S . -B build \
+            -DCMAKE_C_COMPILER=gcc \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCOBOL_ABSTRACT_HTTP_BUILD_TESTING=ON \
+            -DCOBOL_ABSTRACT_HTTP_BUILD_CLI_TOOLS=ON \
+            -DCOBOL_ABSTRACT_HTTP_STRICT_LINT=ON
+          cmake --build build --parallel 4
+          PATH="${PWD}/build/bin:${PATH}" ctest --test-dir build --output-on-failure --parallel 4
+          cmake --install build --prefix stage
+          ./stage/bin/cah-doc-check.exe
+          ./stage/bin/cah-type-check.exe
+          ./stage/bin/cah-lint.exe
+
+  test-cobol-orm:
+    name: "Test [cobol-orm]: ${{ matrix.os }}"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest]
+    steps:
+      - name: Checkout cobol-ecosystem
+        uses: actions/checkout@v7
+
+      - name: Checkout upstream c-orm
+        uses: actions/checkout@v7
+        with:
+          repository: SamuelMarks/c-orm
+          path: c-orm
+
+      - name: Install toolchain (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build gcc clang gnucobol gcovr valgrind python3
+
+      - name: Install toolchain (macOS)
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          set -euo pipefail
+          brew list cmake >/dev/null 2>&1 || brew install cmake
+          brew list gnucobol >/dev/null 2>&1 || brew install gnucobol
+          brew list gcovr >/dev/null 2>&1 || brew install gcovr
+
+      - name: Static + Shared Builds, 34 CTest Suites, 100% Coverage, ASan & Valgrind
+        working-directory: cobol-orm
+        run: |
+          set -euo pipefail
+          cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          cmake --build build --parallel 4
+          ctest --test-dir build --output-on-failure
+
+          cmake -S . -B build-shared -DBUILD_SHARED_LIBS=ON
+          cmake --build build-shared --parallel 4
+          ctest --test-dir build-shared --output-on-failure
+
+          cmake -S . -B build-cov -DCOBOL_ORM_ENABLE_COVERAGE=ON
+          cmake --build build-cov --parallel 4 --target test_cobol_orm_c
+          ctest --test-dir build-cov -R c89_unit_and_oom_suite --output-on-failure
+          if [ "${RUNNER_OS}" = "macOS" ]; then
+            gcovr --gcov-executable "xcrun llvm-cov gcov" -r . --filter 'src/.*\.c' \
+              --txt-metric branch --print-summary \
+              --fail-under-line 100 --fail-under-branch 100 --fail-under-function 100 build-cov
+          else
+            gcovr -r . --filter 'src/.*\.c' \
+              --txt-metric branch --print-summary \
+              --fail-under-line 100 --fail-under-branch 100 --fail-under-function 100 build-cov
+          fi
+          python3 scripts/check_cobol_coverage.py --build-dir build
+
+          cmake -S . -B build-asan -DCOBOL_ORM_ENABLE_ASAN=ON
+          cmake --build build-asan --parallel 4 --target test_cobol_orm_c
+          ctest --test-dir build-asan -R c89_unit_and_oom_suite --output-on-failure
+
+          if [ "${RUNNER_OS}" = "Linux" ]; then
+            valgrind --leak-check=full --error-exitcode=1 build/test_cobol_orm_c
+          fi
+
+  # ============================================================================
+  # STAGE 3 — MULTI-PLATFORM RELEASE PACKAGING & GITHUB RELEASES (ON v* TAGS)
+  # ============================================================================
+
+  package-release:
+    name: "Package Release (${{ matrix.os_name }}-${{ matrix.arch }})"
+    needs:
+      - lint-repo
+      - lint-cdd-cobol
+      - lint-cobol-serde
+      - lint-cobol-abstract-http
+      - lint-cobol-orm
+      - test-cdd-cobol
+      - test-cobol-serde
+      - test-cobol-abstract-http
+      - test-cobol-orm
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os_name: linux
+            arch: x86_64
+            runner: ubuntu-24.04
+            msystem: ""
+            msys_pkg_prefix: ""
+          - os_name: linux
+            arch: arm64
+            runner: ubuntu-24.04-arm
+            msystem: ""
+            msys_pkg_prefix: ""
+          - os_name: macos
+            arch: arm64
+            runner: macos-latest
+            msystem: ""
+            msys_pkg_prefix: ""
+          - os_name: windows
+            arch: x86_64
+            runner: windows-latest
+            msystem: UCRT64
+            msys_pkg_prefix: mingw-w64-ucrt-x86_64
+    steps:
+      - name: Checkout cobol-ecosystem
+        uses: actions/checkout@v7
+
+      - name: Checkout upstream cdd-c
+        uses: actions/checkout@v7
+        with:
+          repository: SamuelMarks/cdd-c
+          path: cdd-c
+
+      - name: Checkout upstream c-abstract-http
+        uses: actions/checkout@v7
+        with:
+          repository: SamuelMarks/c-abstract-http
+          path: c-abstract-http
+
+      - name: Checkout upstream c-orm
+        uses: actions/checkout@v7
+        with:
+          repository: SamuelMarks/c-orm
+          path: c-orm
+
+      - name: Resolve release tag
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          else
+            TAG="${INPUT_TAG}"
+          fi
+          echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
+          echo "Resolved release tag: ${TAG}"
+
+      - name: Install Linux release build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build gnucobol libcurl4-openssl-dev python3
+
+      - name: Install macOS release build dependencies
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          set -euo pipefail
+          brew list cmake >/dev/null 2>&1 || brew install cmake
+          brew list ninja >/dev/null 2>&1 || brew install ninja
+          brew list gnucobol >/dev/null 2>&1 || brew install gnucobol
+
+      - name: Install Windows MSYS2 release build dependencies
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: ${{ matrix.msystem }}
+          update: true
+          install: >-
+            ${{ matrix.msys_pkg_prefix }}-gcc
+            ${{ matrix.msys_pkg_prefix }}-gnucobol
+            ${{ matrix.msys_pkg_prefix }}-cmake
+            ${{ matrix.msys_pkg_prefix }}-ninja
+            ${{ matrix.msys_pkg_prefix }}-curl
+            ${{ matrix.msys_pkg_prefix }}-python
+            findutils
+            zip
+
+      - name: Build & package all 4 subprojects (Linux & macOS)
+        if: runner.os != 'Windows'
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          OS_NAME: ${{ matrix.os_name }}
+          ARCH_NAME: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          PKG_NAME="cobol-ecosystem-${TAG}-${OS_NAME}-${ARCH_NAME}"
+          STAGE_ROOT="${PWD}/dist/${PKG_NAME}"
+          mkdir -p "${STAGE_ROOT}/cdd-cobol/bin" "${STAGE_ROOT}/cdd-cobol/lib" "${STAGE_ROOT}/cdd-cobol/include"
+          mkdir -p "${PWD}/dist/out"
+
+          # 1. cdd-cobol
+          (
+            cd cdd-cobol
+            make build-tools build-sdk build-cli
+            cp bin/cdd-cobol "${STAGE_ROOT}/cdd-cobol/bin/"
+            for tb in bin/cdd-doc-check bin/cdd-type-check bin/cdd-inst bin/cdd-cov-check; do
+              [ -f "${tb}" ] && cp "${tb}" "${STAGE_ROOT}/cdd-cobol/bin/"
+            done
+            cp build/libcddcobol.a "${STAGE_ROOT}/cdd-cobol/lib/"
+            cp include/*.cpy src/include/*.cpy "${STAGE_ROOT}/cdd-cobol/include/"
+            cp README.md LICENSE-APACHE LICENSE-MIT "${STAGE_ROOT}/cdd-cobol/"
+          )
+
+          # 2. cobol-serde
+          (
+            cd cobol-serde
+            cmake -G Ninja -S . -B build-rel -DCMAKE_BUILD_TYPE=Release \
+              -DCOBOL_SERDE_BUILD_TESTS=OFF -DCOBOL_SERDE_BUILD_EXAMPLES=OFF
+            cmake --build build-rel --parallel 4
+            cmake --install build-rel --prefix "${STAGE_ROOT}/cobol-serde"
+            cp README.md ARCHITECTURE.md USAGE.md LICENSE-APACHE LICENSE-MIT "${STAGE_ROOT}/cobol-serde/"
+          )
+
+          # 3. cobol-abstract-http
+          (
+            cd cobol-abstract-http
+            cmake -G Ninja -S . -B build-rel -DCMAKE_BUILD_TYPE=Release \
+              -DCOBOL_ABSTRACT_HTTP_BUILD_TESTING=OFF \
+              -DCOBOL_ABSTRACT_HTTP_BUILD_CLI_TOOLS=ON \
+              -DCOBOL_ABSTRACT_HTTP_STRICT_LINT=ON
+            cmake --build build-rel --parallel 4
+            cmake --install build-rel --prefix "${STAGE_ROOT}/cobol-abstract-http"
+            [ -f build-rel/c-abstract-http/libc-abstract-http.a ] && \
+              cp build-rel/c-abstract-http/libc-abstract-http.a "${STAGE_ROOT}/cobol-abstract-http/lib/"
+            cp README.md ARCHITECTURE.md DIALECTS.md USAGE.md LICENSE-APACHE LICENSE-MIT "${STAGE_ROOT}/cobol-abstract-http/"
+          )
+
+          # 4. cobol-orm
+          (
+            cd cobol-orm
+            cmake -G Ninja -S . -B build-rel -DCMAKE_BUILD_TYPE=Release \
+              -DCOBOL_ORM_BUILD_TESTS=OFF -DCOBOL_ORM_BUILD_EXAMPLES=OFF
+            cmake --build build-rel --parallel 4
+            cmake --install build-rel --prefix "${STAGE_ROOT}/cobol-orm"
+            cp README.md ARCHITECTURE.md USAGE.md LICENSE-APACHE LICENSE-MIT "${STAGE_ROOT}/cobol-orm/"
+          )
+
+          # Root documentation & dual licenses
+          cp README.md ARCHITECTURE.md USAGE.md "${STAGE_ROOT}/"
+          cp cdd-cobol/LICENSE-APACHE cdd-cobol/LICENSE-MIT "${STAGE_ROOT}/"
+
+          # Create unified ecosystem tarball + standalone cdd-cobol CLI binary
+          tar -C dist -czf "dist/out/${PKG_NAME}.tar.gz" "${PKG_NAME}"
+          cp "${STAGE_ROOT}/cdd-cobol/bin/cdd-cobol" "dist/out/cdd-cobol-${TAG}-${OS_NAME}-${ARCH_NAME}"
+          chmod 0755 "dist/out/cdd-cobol-${TAG}-${OS_NAME}-${ARCH_NAME}"
+
+          (
+            cd dist/out
+            for asset in *; do
+              [ -f "${asset}" ] || continue
+              if command -v sha256sum >/dev/null 2>&1; then
+                sha256sum "${asset}" > "${asset}.sha256"
+              else
+                shasum -a 256 "${asset}" > "${asset}.sha256"
+              fi
+            done
+          )
+          ls -lh dist/out/
+
+      - name: Build & package Windows MSYS2 release archive (Windows x86_64)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          OS_NAME: ${{ matrix.os_name }}
+          ARCH_NAME: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          COB_CFG_WIN="$(cygpath -m "$(dirname "$(command -v cobc)")/../share/gnucobol/config")"
+          export COB_CONFIG_DIR="${COB_CFG_WIN}"
+
+          PKG_NAME="cobol-ecosystem-${TAG}-${OS_NAME}-${ARCH_NAME}"
+          STAGE_ROOT="${PWD}/dist/${PKG_NAME}"
+          mkdir -p "${STAGE_ROOT}" "${PWD}/dist/out"
+
+          # 1. cobol-serde (LLP64)
+          (
+            cd cobol-serde
+            cmake -G Ninja -S . -B build-rel -DCMAKE_BUILD_TYPE=Release \
+              -DCOBOL_SERDE_BUILD_TESTS=OFF -DCOBOL_SERDE_BUILD_EXAMPLES=OFF
+            cmake --build build-rel --parallel 4
+            cmake --install build-rel --prefix "${STAGE_ROOT}/cobol-serde"
+            cp README.md ARCHITECTURE.md USAGE.md LICENSE-APACHE LICENSE-MIT "${STAGE_ROOT}/cobol-serde/"
+          )
+
+          # 2. cobol-abstract-http (LLP64)
+          (
+            cd cobol-abstract-http
+            python3 scripts/run-hooks.py sync-abi
+            cmake -G Ninja -S . -B build-rel -DCMAKE_BUILD_TYPE=Release \
+              -DCOBOL_ABSTRACT_HTTP_BUILD_TESTING=OFF \
+              -DCOBOL_ABSTRACT_HTTP_BUILD_CLI_TOOLS=ON \
+              -DCOBOL_ABSTRACT_HTTP_STRICT_LINT=ON
+            cmake --build build-rel --parallel 4
+            cmake --install build-rel --prefix "${STAGE_ROOT}/cobol-abstract-http"
+            [ -f build-rel/c-abstract-http/libc-abstract-http.a ] && \
+              cp build-rel/c-abstract-http/libc-abstract-http.a "${STAGE_ROOT}/cobol-abstract-http/lib/"
+            cp README.md ARCHITECTURE.md DIALECTS.md USAGE.md LICENSE-APACHE LICENSE-MIT "${STAGE_ROOT}/cobol-abstract-http/"
+          )
+
+          cp README.md ARCHITECTURE.md USAGE.md "${STAGE_ROOT}/"
+          cp cdd-cobol/LICENSE-APACHE cdd-cobol/LICENSE-MIT "${STAGE_ROOT}/"
+
+          (
+            cd dist
+            zip -rq "out/${PKG_NAME}.zip" "${PKG_NAME}"
+          )
+          (
+            cd dist/out
+            for asset in *; do
+              [ -f "${asset}" ] || continue
+              sha256sum "${asset}" > "${asset}.sha256"
+            done
+          )
+          ls -lh dist/out/
+
+      - name: Upload staged release artifacts (${{ matrix.os_name }}-${{ matrix.arch }})
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.os_name }}-${{ matrix.arch }}
+          path: dist/out/*
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: "Publish GitHub Release"
+    needs:
+      - package-release
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download all platform release artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Verify per-file checksums & generate consolidated SHA256SUMS.txt
+        run: |
+          set -euo pipefail
+          cd release-assets
+          sha256sum -c ./*.sha256
+          rm -f SHA256SUMS.txt
+          for asset in *; do
+            case "${asset}" in
+              *.sha256|SHA256SUMS.txt) continue ;;
+            esac
+            if [ -f "${asset}" ]; then
+              sha256sum "${asset}" >> SHA256SUMS.txt
+            fi
+          done
+          sort -k2 -o SHA256SUMS.txt SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Publish release assets to GitHub Releases
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: "cobol-ecosystem ${{ github.ref_name }}"
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          fail_on_unmatched_files: true
+          files: |
+            release-assets/cobol-ecosystem-*
+            release-assets/cdd-cobol-*
+            release-assets/*.sha256
+            release-assets/SHA256SUMS.txt

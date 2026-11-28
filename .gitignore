@@ -1,0 +1,357 @@
+# ==============================================================================
+# .gitignore — cobol-ecosystem Monorepo
+# Covers: cdd-cobol, cobol-serde, cobol-abstract-http, cobol-orm
+# Toolchains: GnuCOBOL (cobc/libcob), ISO C89 (GCC/Clang/MSVC/MSYS2), CMake,
+#             Make, Ninja, Doxygen, Python, LCOV/gcovr/llvm-cov, Valgrind
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 1. Build, Binary, Staging, Install & Distribution Directories
+# ------------------------------------------------------------------------------
+build/
+build_*/
+build-*/
+cmake-build-*/
+bin/
+lib/
+dist/
+out/
+pkg/
+stage/
+release/
+release-assets/
+target/
+cov/
+/tmp/
+
+# CMake, Ninja & CPack generated files
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+CTestTestfile.cmake
+Testing/
+install_manifest.txt
+install_manifest_*.txt
+compile_commands.json
+_deps/
+CPackConfig.cmake
+CPackSourceConfig.cmake
+build.ninja
+rules.ninja
+.ninja_deps
+.ninja_log
+CMakeUserPresets.json
+
+# ------------------------------------------------------------------------------
+# 2. Optional Local Checkouts of Upstream C89 Sibling Engines
+# (Allows local devs and CI to place upstream repos beside the 4 subprojects
+#  so ../cdd-c, ../c-abstract-http, and ../c-orm resolve without dirtying git.)
+# ------------------------------------------------------------------------------
+/cdd-c/
+/c-abstract-http/
+/c-orm/
+/c-rest-framework/
+
+# ------------------------------------------------------------------------------
+# 3. Packaged Release Archives, Checksums & Cryptographic Signatures
+# ------------------------------------------------------------------------------
+*.tar
+*.tar.gz
+*.tgz
+*.tar.bz2
+*.tbz2
+*.tar.xz
+*.txz
+*.tar.zst
+*.zip
+*.7z
+*.sha256
+*.sha512
+*.sig
+*.asc
+SHA256SUMS*
+SHA512SUMS*
+
+# ------------------------------------------------------------------------------
+# 4. ISO C89 & COBOL / GnuCOBOL Compiled Objects, Libraries & Intermediates
+# ------------------------------------------------------------------------------
+# Native object files, archives, shared libraries, executables & debug symbols
+*.o
+*.obj
+*.lo
+*.la
+*.a
+*.lib
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+*.out
+*.app
+*.exp
+*.ilk
+*.pdb
+*.dSYM/
+*.pch
+*.gch
+*.d
+
+# COBOL loadable modules, bytecode, compiler debug & header intermediates
+*.mod
+*.int
+*.gnt
+*.idy
+*.stb
+*.cob.h
+
+# GnuCOBOL transpiled C/preprocessor/assembler intermediates (cobc -C / -E / -S)
+# NOTE: Do NOT ignore '*.c' at monorepo root; cobol-serde, cobol-orm, and
+#       cobol-abstract-http contain tracked ISO C89 source files.
+#       Pure-COBOL cdd-cobol/*.c intermediates are ignored by cdd-cobol/.gitignore.
+*.c.h
+*.c.l.h
+*.c.l*.h
+*.i
+*.ii
+*.s
+*.S
+
+# Compiler listings, cross-reference tables, symbol dumps & linker maps
+*.lst
+!**/config/cobol-sources.lst
+*.lis
+*.prn
+*.xref
+*.sym
+*.map
+*.dump
+
+# COBOL runtime ISAM / Indexed / Relative file handler artifacts (BDB / VBISAM / LMDB)
+*.idx
+*.vix
+*.dat.idx
+*.bdb
+*.lck
+*.lock
+__db.*
+log.0000*
+
+# ------------------------------------------------------------------------------
+# 5. Generated API Documentation Outputs (Doxygen / Sphinx)
+# ------------------------------------------------------------------------------
+docs/html/
+docs/xml/
+docs/latex/
+docs/man/
+docs/rtf/
+doxygen_sqlite3.db
+
+# ------------------------------------------------------------------------------
+# 6. Code Coverage, Instrumentation, Profiling & Sanitizer Artifacts
+# ------------------------------------------------------------------------------
+# GCC / Clang / GnuCOBOL gcov & llvm-cov outputs
+*.gcno
+*.gcda
+*.gcov
+*.profraw
+*.profdata
+default.profraw
+
+# LCOV, gcovr & Python coverage reports
+*.info
+coverage.info
+raw.info
+lcov.info
+coverage/
+coverage-html/
+htmlcov/
+.coverage
+.coverage.*
+coverage.json
+coverage.xml
+
+# Self-hosted COBOL instrumenter/probe outputs (when emitted outside build/)
+manifest.dat
+hits.dat
+cov-probes.tsv
+cov-hits.bin
+
+# Profilers, Valgrind & sanitizers
+gmon.out
+perf.data
+perf.data.old
+callgrind.out.*
+cachegrind.out.*
+massif.out.*
+helgrind.out.*
+vgcore.*
+
+# Core dumps & crash logs
+/core
+core.[0-9]*
+*.core
+*.stackdump
+*.dmp
+*.mdmp
+hs_err_pid*
+
+# ------------------------------------------------------------------------------
+# 7. Test Databases, Runtime Logs, Atomic Swaps & Scratch Files
+# ------------------------------------------------------------------------------
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.log
+*.cdd.tmp
+*.tmp
+*.temp
+*.bak
+*.orig
+*.rej
+*~
+
+# ------------------------------------------------------------------------------
+# 8. Python, Pre-Commit & Auxiliary Tooling Caches
+# ------------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.ENV/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.hypothesis/
+.tox/
+.nox/
+.eggs/
+*.egg-info/
+.pre-commit-cache/
+node_modules/
+npm-debug.log*
+
+# ------------------------------------------------------------------------------
+# 9. Local Environment & Secrets
+# ------------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+.direnv/
+.tool-versions
+
+# ------------------------------------------------------------------------------
+# 10. Operating System Metadata
+# ------------------------------------------------------------------------------
+# macOS
+.DS_Store
+.DS_Store?
+.AppleDouble
+.LSOverride
+._*
+.DocumentRevisions-V100
+.fseventsd
+.Spotlight-V100
+.TemporaryItems
+.Trashes
+.VolumeIcon.icns
+.com.apple.timemachine.donotpresent
+.AppleDB
+.AppleDesktop
+Network Trash Folder
+Temporary Items
+.apdisk
+
+# Linux
+.directory
+.Trash-*
+.fuse_hidden*
+.nfs*
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+[Dd]esktop.ini
+$RECYCLE.BIN/
+*.cab
+*.msi
+*.msix
+*.msm
+*.msp
+*.lnk
+
+# ------------------------------------------------------------------------------
+# 11. Editors, IDEs & Code Navigation Indexes
+# ------------------------------------------------------------------------------
+# VS Code / Cursor / Windsurf / VSCodium
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+*.code-workspace
+.history/
+
+# JetBrains IDEs (IntelliJ IDEA, CLion, Fleet)
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# Vim / Neovim
+[._]*.s[a-v][a-z]
+!*.svg
+[._]*.sw[a-p]
+[._]s[a-rt-v][a-z]
+[._]ss[a-gi-z]
+[._]sw[a-p]
+*.un~
+Session.vim
+Sessionx.vim
+.netrwhist
+
+# Emacs
+.#*
+#*#
+/.emacs.desktop
+/.emacs.desktop.lock
+*.elc
+auto-save-list/
+tramp
+
+# Sublime Text / Zed / Eclipse / Xcode / Visual Studio
+*.sublime-project
+*.sublime-workspace
+.zed/
+.project
+.cproject
+.settings/
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+.vs/
+*.sln
+*.vcxproj
+*.vcxproj.filters
+*.vcxproj.user
+
+# ctags / etags / gtags / cscope / clangd
+tags
+TAGS
+!tags/
+GTAGS
+GRTAGS
+GPATH
+GSYMS
+cscope.files
+cscope.out
+cscope.in.out
+cscope.po.out
+.cache/
+.clangd/
