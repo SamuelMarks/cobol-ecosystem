@@ -1,0 +1,25 @@
+# Doxygen configuration enforcing 100% C89 documentation coverage in cobol-serde
+PROJECT_NAME           = "cobol-serde"
+PROJECT_NUMBER         = "0.1.0"
+PROJECT_BRIEF          = "Connectionless Multi-Standard COBOL Serialization & Deserialization FFI & SDK over cdd-c (COBOL-60..COBOL-2023)"
+OUTPUT_DIRECTORY       = build/doxygen
+INPUT                  = include src src/generated tests/c
+FILE_PATTERNS          = *.h *.c
+RECURSIVE              = YES
+EXTRACT_ALL            = NO
+EXTRACT_STATIC         = YES
+EXTRACT_PRIVATE        = YES
+EXTRACT_LOCAL_CLASSES  = YES
+OPTIMIZE_OUTPUT_FOR_C  = YES
+JAVADOC_AUTOBRIEF      = NO
+WARN_IF_UNDOCUMENTED   = YES
+WARN_IF_DOC_ERROR      = YES
+WARN_IF_INCOMPLETE_DOC = YES
+WARN_NO_PARAMDOC       = YES
+WARN_AS_ERROR          = YES
+QUIET                  = YES
+GENERATE_HTML          = NO
+GENERATE_LATEX         = NO
+GENERATE_XML           = YES
+XML_OUTPUT             = xml
+PREDEFINED             = COBOL_SERDE_EXPORT= COBOL_SERDE_NO_DISCARD=
