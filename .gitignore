@@ -1,0 +1,46 @@
+# Build & output directories
+build*/
+bin/
+lib/
+docs/html/
+docs/xml/
+
+# Compiled & link artifacts
+*.o
+*.obj
+*.lo
+*.a
+*.lib
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+*.pdb
+*.ilk
+*.exp
+
+# Coverage & profiler outputs
+*.gcda
+*.gcno
+*.gcov
+*.info
+*.profraw
+*.profdata
+.coverage
+.coverage.*
+coverage.json
+coverage.xml
+
+# Tooling & IDE caches
+compile_commands.json
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+
+# GnuCOBOL intermediates
+*.c.h
+*.c.l*.h
+*.i

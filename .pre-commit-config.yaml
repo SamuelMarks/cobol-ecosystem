@@ -1,0 +1,96 @@
+repos:
+  # 1. Trailing whitespace, EOF newline & LF line-ending hygiene
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: ^(ffi|generated|src/generated)/
+      - id: end-of-file-fixer
+        exclude: ^(ffi|generated|src/generated)/
+      - id: mixed-line-ending
+        args: [--fix=lf]
+        exclude: ^(ffi|generated|src/generated)/
+
+  - repo: local
+    hooks:
+      # 2. ISO C89 clang-format & 72/120-column COBOL format checks
+      - id: clang-format
+        name: "2a. clang-format (ISO C89)"
+        entry: clang-format --dry-run --Werror
+        language: system
+        files: ^(include|src|tools|tests/c)/.*\.(c|h)$
+        exclude: ^src/generated/
+
+      - id: format-check
+        name: "2b. Multi-Language & Fixed-80 Format Check"
+        entry: bash -c "python3 scripts/format_code.py --check && python3 scripts/free_to_fixed80.py --verify generated/fixed copybooks/fixed cobol/fixed copybooks/era/cobol_serde_display_ca.cpy copybooks/era/cobol60 copybooks/era/cobol61 copybooks/era/cobol61x copybooks/era/cobol65 copybooks/era/cobol68 copybooks/era/cobol74 copybooks/era/cobol85 copybooks/era/cobol2002 tests/cobol/test_e2e_fixed.cbl examples/fixed"
+        language: system
+        pass_filenames: false
+
+      # 3. Strict ISO C89 & Python static analysis
+      - id: cppcheck
+        name: "3a. cppcheck (Strict ISO C89)"
+        entry: cppcheck --error-exitcode=1 --enable=warning,performance,portability --std=c89 --suppressions-list=.cppcheck -I include -I src -I src/generated include src
+        language: system
+        pass_filenames: false
+
+      - id: python-lint
+        name: "3b. ruff & mypy (Strict Python Linting)"
+        entry: bash -c "ruff check scripts tests/python && mypy --ignore-missing-imports scripts tests/python"
+        language: system
+        pass_filenames: false
+
+      # 4. Reproducible cdd-c FFI binding zero-drift check
+      - id: check-cdd-bindings-drift
+        name: "4. Check cdd-c COBOL FFI Bindings Zero-Drift"
+        entry: ./scripts/generate_bindings.sh --check
+        language: system
+        pass_filenames: false
+
+      # 5. CMake build & full C89 + Free/Fixed + IBM/MF + 10-Era + Examples + Python tests
+      - id: build-and-test
+        name: "5. Build & Execute Full C89, 10-Era COBOL, Examples & Python Suite"
+        entry: bash -c "cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON && cmake --build build -j4 && ctest --test-dir build --output-on-failure && python3 -m pytest -q tests/python"
+        language: system
+        pass_filenames: false
+
+      # 6. libclang AST return-enum & no-discard-(void) enforcement
+      - id: check-enum-returns
+        name: "6a. Verify C89 Enum Return Types (libclang)"
+        entry: python3 scripts/check_enum_returns_clang.py -p build include src
+        language: system
+        pass_filenames: false
+
+      - id: check-no-discard-void-clang
+        name: "6b. Forbid Discarded Return Values & (void) Casts (libclang)"
+        entry: python3 scripts/check_no_discard_void_clang.py --no-default-exceptions -p build include src tests
+        language: system
+        pass_filenames: false
+
+      # 7. 100.00% C89 & Python documentation coverage (Doxygen + libclang + ast)
+      - id: check-c-docs
+        name: "7. Enforce 100% C89 & Python Doc Coverage (arg/fn/class/file/module)"
+        entry: bash -c "python3 scripts/check_c_docs.py && python3 scripts/check_py_docs.py"
+        language: system
+        pass_filenames: false
+
+      # 8. 100.00% COBOL documentation, strong-typing & zero-panic lint
+      - id: check-cobol-docs-and-types
+        name: "8. Enforce 100% COBOL Doc, Strong-Type & Zero-Panic Lint"
+        entry: bash -c "build/bin/csrd-doc-check && python3 scripts/check_cobol_docs.py copybooks cobol generated tools examples $( [ -d tests/cobol ] && echo tests/cobol ) && build/bin/csrd-type-check && build/bin/csrd-lint"
+        language: system
+        pass_filenames: false
+
+      # 9. 100.00% function/line/branch test coverage + ASan/UBSan
+      - id: check-100-coverage
+        name: "9. Enforce 100% C89 + COBOL Test Coverage & ASan/UBSan"
+        entry: ./scripts/run_coverage.sh
+        language: system
+        pass_filenames: false
+
+      # 10. README.md live coverage & doc badge verification
+      - id: update-shields
+        name: "10. Verify Live 100% Doc & Coverage Shields in README.md"
+        entry: python3 scripts/update_shields.py --check
+        language: system
+        pass_filenames: false

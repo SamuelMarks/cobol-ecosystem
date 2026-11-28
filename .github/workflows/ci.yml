@@ -1,0 +1,247 @@
+# @file .github/workflows/ci.yml
+# @brief Multi-OS, Multi-Compiler Continuous Integration pipeline verifying
+# strict ISO C89, all 10 COBOL standards (COBOL-60..COBOL-2023), IBM/MF strict
+# syntax, 8 runnable examples, cdd-c FFI zero-drift, 100% doc coverage,
+# 100% function/line/branch test coverage, ASan/UBSan, and Valgrind.
+
+name: cobol-serde CI
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # ============================================================================
+  # 1. Linux (GCC & Clang) + Valgrind + GnuCOBOL + 100% Docs + 100% Coverage
+  # ============================================================================
+  linux-verify:
+    name: "Linux Ubuntu (${{ matrix.cc }}) — 10-Era, Docs, Coverage, ASan & Valgrind"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - cc: gcc
+          - cc: clang
+    steps:
+      - name: Checkout cobol-serde
+        uses: actions/checkout@v7
+        with:
+          path: cobol-serde
+
+      - name: Checkout upstream cdd-c
+        uses: actions/checkout@v7
+        with:
+          repository: SamuelMarks/cdd-c
+          path: cdd-c
+
+      - name: Install Ubuntu C89, GnuCOBOL, Doxygen, Cppcheck, Gcovr & Valgrind toolchain
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build gcc clang clang-format \
+            gnucobol cppcheck doxygen gcovr valgrind python3-venv python3-pip
+          python3 -m venv "$RUNNER_TEMP/ci-venv"
+          "$RUNNER_TEMP/ci-venv/bin/python" -m pip install --upgrade pip libclang pytest coverage ruff mypy
+          echo "$RUNNER_TEMP/ci-venv/bin" >> "$GITHUB_PATH"
+
+      - name: Build upstream cdd-c CLI for zero-drift FFI check
+        if: matrix.cc == 'gcc'
+        run: |
+          set -euo pipefail
+          cmake -S cdd-c -B cdd-c/build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DC_CDD_BUILD_TESTS=OFF
+          cmake --build cdd-c/build -j4
+          CDD_EXE="$(find cdd-c/build -type f -name 'cdd-c' -perm -111 | head -n 1)"
+          mkdir -p cdd-c/bin
+          cp "${CDD_EXE}" cdd-c/bin/cdd-c
+          chmod +x cdd-c/bin/cdd-c
+
+      - name: Enforce Formatting, Fixed-80 Margins & FFI Zero-Drift
+        working-directory: cobol-serde
+        run: |
+          set -euo pipefail
+          python3 scripts/format_code.py --check
+          python3 scripts/free_to_fixed80.py --verify \
+            generated/fixed copybooks/fixed cobol/fixed \
+            copybooks/era/cobol_serde_display_ca.cpy \
+            copybooks/era/cobol60 copybooks/era/cobol61 copybooks/era/cobol61x \
+            copybooks/era/cobol65 copybooks/era/cobol68 copybooks/era/cobol74 \
+            copybooks/era/cobol85 copybooks/era/cobol2002 examples/fixed
+          if [ "${{ matrix.cc }}" = "gcc" ]; then
+            ./scripts/generate_bindings.sh --check
+          fi
+
+      - name: Build & Test Static + Shared Libraries, 10 COBOL Eras & 8 Examples
+        working-directory: cobol-serde
+        env:
+          CC: ${{ matrix.cc }}
+        run: |
+          set -euo pipefail
+          cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          cmake --build build -j4
+          ctest --test-dir build --output-on-failure
+          cmake -S . -B build-shared -DBUILD_SHARED_LIBS=ON
+          cmake --build build-shared -j4
+          ctest --test-dir build-shared --output-on-failure
+
+      - name: Static Analysis, Strong-Type AST & 100% C89 + COBOL Doc Coverage
+        working-directory: cobol-serde
+        run: |
+          set -euo pipefail
+          cppcheck --error-exitcode=1 --enable=warning,performance,portability --std=c89 \
+            --suppressions-list=.cppcheck -I include -I src -I src/generated include src
+          python3 scripts/check_enum_returns_clang.py -p build include src
+          python3 scripts/check_no_discard_void_clang.py --no-default-exceptions -p build include src tests
+          python3 scripts/check_c_docs.py
+          python3 scripts/check_py_docs.py
+          ruff check scripts tests/python
+          mypy --ignore-missing-imports scripts tests/python
+          python3 -m pytest -q tests/python
+          build/bin/csrd-doc-check
+          python3 scripts/check_cobol_docs.py copybooks cobol generated tools tests/cobol examples
+          build/bin/csrd-type-check
+          build/bin/csrd-lint
+
+      - name: 100% Function/Line/Branch Coverage & Live Shields Check (GCC)
+        if: matrix.cc == 'gcc'
+        working-directory: cobol-serde
+        run: |
+          set -euo pipefail
+          ./scripts/run_coverage.sh
+          python3 scripts/update_shields.py --check
+
+      - name: ASan + UBSan Clean Verification
+        working-directory: cobol-serde
+        env:
+          CC: ${{ matrix.cc }}
+        run: |
+          set -euo pipefail
+          cmake -S . -B build-asan -DCOBOL_SERDE_ENABLE_ASAN=ON
+          cmake --build build-asan -j4
+          ctest --test-dir build-asan --output-on-failure
+
+      - name: Valgrind Zero-Leak Verification across C89 Test Executables
+        if: matrix.cc == 'gcc'
+        working-directory: cobol-serde
+        run: |
+          set -euo pipefail
+          for tbin in build/tests/test_*; do
+            if [ -x "$tbin" ] && [ ! -d "$tbin" ]; then
+              valgrind --leak-check=full --error-exitcode=1 "$tbin"
+            fi
+          done
+
+  # ============================================================================
+  # 2. macOS (AppleClang + GnuCOBOL + 100% Docs + 100% Coverage + ASan/UBSan)
+  # ============================================================================
+  macos-verify:
+    name: "macOS (AppleClang + GnuCOBOL) — 10-Era, Docs, Coverage & ASan"
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout cobol-serde
+        uses: actions/checkout@v7
+        with:
+          path: cobol-serde
+
+      - name: Checkout upstream cdd-c
+        uses: actions/checkout@v7
+        with:
+          repository: SamuelMarks/cdd-c
+          path: cdd-c
+
+      - name: Install Homebrew GnuCOBOL, Doxygen, Cppcheck, Gcovr & clang-format
+        run: |
+          set -euo pipefail
+          brew install cmake gnucobol cppcheck doxygen gcovr clang-format
+          python3 -m venv "$RUNNER_TEMP/ci-venv"
+          "$RUNNER_TEMP/ci-venv/bin/python" -m pip install --upgrade pip libclang pytest coverage ruff mypy
+          echo "$RUNNER_TEMP/ci-venv/bin" >> "$GITHUB_PATH"
+
+      - name: Configure, Build, Run All 10-Era & Example Tests + Quality Gates
+        working-directory: cobol-serde
+        run: |
+          set -euo pipefail
+          python3 scripts/format_code.py --check
+          cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          cmake --build build -j4
+          ctest --test-dir build --output-on-failure
+          python3 scripts/check_c_docs.py
+          python3 scripts/check_py_docs.py
+          ruff check scripts tests/python
+          mypy --ignore-missing-imports scripts tests/python
+          python3 -m pytest -q tests/python
+          build/bin/csrd-doc-check
+          python3 scripts/check_cobol_docs.py copybooks cobol generated tools tests/cobol examples
+          build/bin/csrd-type-check
+          build/bin/csrd-lint
+          ./scripts/run_coverage.sh
+          python3 scripts/update_shields.py --check
+          cmake -S . -B build-asan -DCOBOL_SERDE_ENABLE_ASAN=ON
+          cmake --build build-asan -j4
+          ctest --test-dir build-asan --output-on-failure
+
+  # ============================================================================
+  # 3. Windows (MSYS2 / MinGW64 GCC + GnuCOBOL — LLP64 ABI, 10-Era & Examples)
+  # ============================================================================
+  windows-mingw-verify:
+    name: "Windows (MSYS2 MinGW64 + GnuCOBOL) — LLP64 ABI, 10-Era & Examples"
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - name: Checkout cobol-serde
+        uses: actions/checkout@v7
+        with:
+          path: cobol-serde
+
+      - name: Checkout upstream cdd-c
+        uses: actions/checkout@v7
+        with:
+          repository: SamuelMarks/cdd-c
+          path: cdd-c
+
+      - name: Set up MSYS2 MinGW64 C89 & GnuCOBOL toolchain
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-ninja
+            mingw-w64-x86_64-gnucobol
+            mingw-w64-x86_64-python
+
+      - name: Configure, Build & Run Full CTest Suite (LLP64 C89 + 10-Era + 8 Examples)
+        working-directory: cobol-serde
+        run: |
+          set -euo pipefail
+          cmake -S . -B build -G Ninja
+          cmake --build build -j4
+          PATH="$PWD/build/src:$PWD/build:$PATH" ctest --test-dir build --output-on-failure
+          python3 scripts/check_cobol_docs.py copybooks cobol generated tools tests/cobol examples
