@@ -170,6 +170,7 @@ htmlcov/
 .coverage.*
 coverage.json
 coverage.xml
+UNDERCOVERED.md
 
 # Self-hosted COBOL instrumenter/probe outputs (when emitted outside build/)
 manifest.dat

@@ -611,13 +611,10 @@ static NO_DISCARD cah_tool_err_t cah_parse_using_params(
     int eq_val = 0;
     int eq_con = 0;
     ign_rc = cah_next_tok(&p, end, tok);
-    if (tok[0] == '\0') {
+    if (tok[0] == '\0' || strcmp(tok, ".") == 0) {
       break;
     }
     ign_rc = cah_strip_dot(tok, &dot);
-    if (tok[0] == '\0') {
-      break;
-    }
     ign_rc = cah_str_ieq(tok, "USING", &eq_u);
     ign_rc = cah_str_ieq(tok, "RETURNING", &eq_r);
     if (eq_u) {

@@ -24,6 +24,7 @@ out/
 *.gcov
 coverage/
 .coverage
+UNDERCOVERED.md
 
 # Generated docs & IDE metadata
 docs/html/

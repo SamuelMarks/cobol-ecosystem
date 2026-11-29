@@ -615,15 +615,10 @@ def test_check_py_docs_all_branches(
         encoding="utf-8",
     )
     # Test ast.Constant(None) return annotation directly
-    fn_const = ast.FunctionDef(
-        name="f",
-        args=ast.arguments(
-            posonlyargs=[], args=[], kwonlyargs=[], kw_defaults=[], defaults=[]
-        ),
-        body=[ast.Pass()],
-        decorator_list=[],
-        returns=ast.Constant(value=None),
-    )
+    parsed_mod = ast.parse("def f() -> None:\n    pass\n")
+    fn_const = parsed_mod.body[0]
+    assert isinstance(fn_const, ast.FunctionDef)
+    fn_const.returns = ast.Constant(value=None)
     assert check_py_docs.function_needs_returns_doc(fn_const) is False
 
     assert check_py_docs.audit_python_files(tmp_path) == int(

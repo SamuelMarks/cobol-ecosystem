@@ -542,8 +542,13 @@ def test_clang_ast_linters_all_branches(
         )
         os.chdir(REPO_ROOT)
 
-        # Simulate xcrun failure on darwin
+        # Simulate xcrun success and failure on darwin
         monkeypatch.setattr(sys, "platform", "darwin")
+        monkeypatch.setattr(subprocess, "check_output", lambda *a, **kw: str(tmp_path))
+        args_mac = check_enum_returns_clang.build_parse_args(
+            str(c_good), ["-x", "c"], None
+        )
+        assert "-isysroot" in args_mac
         monkeypatch.setattr(
             subprocess,
             "check_output",

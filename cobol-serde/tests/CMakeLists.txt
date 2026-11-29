@@ -158,6 +158,21 @@ if(GnuCOBOL_FOUND)
     if(_csrd_pic_u_rc EQUAL 0)
       list(APPEND _csrd_era2023_flags "-DCSRD-NATIVE-PIC-U")
     endif()
+    execute_process(
+      COMMAND "${GNUCOBOL_COBC_EXECUTABLE}" --info
+      RESULT_VARIABLE _csrd_cobc_info_rc
+      OUTPUT_VARIABLE _csrd_cobc_info_out
+      ERROR_QUIET
+    )
+    if(_csrd_cobc_info_rc EQUAL 0 AND
+       _csrd_cobc_info_out MATCHES "JSON library[ \t]*:[ \t]*([^\r\n]+)")
+      string(STRIP "${CMAKE_MATCH_1}" _csrd_json_lib)
+      string(TOLOWER "${_csrd_json_lib}" _csrd_json_lib_lc)
+      if(NOT _csrd_json_lib_lc STREQUAL "" AND
+         NOT _csrd_json_lib_lc MATCHES "^(not found|disabled|none|no)$")
+        list(APPEND _csrd_era2023_flags "-DCSRD-NATIVE-JSON-GEN")
+      endif()
+    endif()
     csrd_add_cobol_test(cobol_era_2014
       "${PROJECT_SOURCE_DIR}/cobol/era/cobol2014/csrd_era2014.cbl"
       "-conf=${PROJECT_SOURCE_DIR}/config/dialects/cobol2014.conf" "-free" "${_cobc_warn_strict}" "${PROJECT_SOURCE_DIR}/copybooks/free"

@@ -387,7 +387,7 @@ static COBOL_SERDE_NO_DISCARD cobol_serde_error_t csrd_val_to_commarea_str(
     rc = cobol_serde_keep_err(rc,
                               csrd_malloc((size_t)req_len + 1u, (void **)&tmp));
     if (rc != COBOL_SERDE_OK) {
-      return rc;
+      return cobol_serde_keep_err(rc, csrd_free(tmp));
     }
     rc = cobol_serde_val_get_str(v, tmp, req_len, &req_len);
   } else {
@@ -395,7 +395,7 @@ static COBOL_SERDE_NO_DISCARD cobol_serde_error_t csrd_val_to_commarea_str(
     rc = cobol_serde_keep_err(rc,
                               csrd_malloc((size_t)req_len + 1u, (void **)&tmp));
     if (rc != COBOL_SERDE_OK) {
-      return rc;
+      return cobol_serde_keep_err(rc, csrd_free(tmp));
     }
     rc = cobol_serde_json_serialize(v, COBOL_SERDE_SER_COMPACT, tmp, req_len,
                                     &req_len);

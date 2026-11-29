@@ -29,6 +29,7 @@ MARKER_RE = re.compile(
 GCOV_LINE_RE = re.compile(r"^\s*([^:]+):\s*(\d+):(.*)$")
 BRANCH_RE = re.compile(r"^branch\s+\d+\s+taken\s+(\d+)")
 BRANCH_NEVER_RE = re.compile(r"^branch\s+\d+\s+never\s+executed")
+LABEL_ONLY_RE = re.compile(r"^\s*l_\d+:\s*;\s*$")
 
 COND_STMTS = {"IF", "EVALUATE"}
 IGNORED_STMTS = {"last"}
@@ -96,6 +97,25 @@ def find_cobc_inc_dirs() -> list[str]:
         if Path(d).is_dir() and d not in found:
             found.append(d)
     return found
+
+
+def has_cobc_json_library() -> bool:
+    """Detect whether ``cobc`` was built with a working JSON library for ``JSON GENERATE``.
+
+    Returns:
+        ``True`` if ``cobc --info`` reports an active JSON library, ``False`` otherwise.
+    """
+    try:
+        out = subprocess.check_output(
+            ["cobc", "--info"], text=True, stderr=subprocess.STDOUT
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    m = re.search(r"JSON library\s*:\s*(.+)", out)
+    if not m:
+        return False
+    lib = m.group(1).strip().lower()
+    return lib not in ("", "not found", "disabled", "none", "no")
 
 
 def is_clang_compiler(cc: str) -> bool:
@@ -182,7 +202,6 @@ def parse_cobol_gcov(gcov_file: Path, label: str) -> CobolCovReport:
                         cur_stmt_key = None
                     else:
                         cur_stmt_key = (cob_line, stmt_kind)
-                        stmt_lines.setdefault(cur_stmt_key, 0)
                         if stmt_kind in COND_STMTS:
                             cur_cond_line = cob_line
                             branches.setdefault(cob_line, [])
@@ -192,6 +211,8 @@ def parse_cobol_gcov(gcov_file: Path, label: str) -> CobolCovReport:
                         exec_cnt = int(count_str)
                     elif count_str.endswith("*") and count_str[:-1].isdigit():
                         exec_cnt = int(count_str[:-1])
+                    elif count_str.startswith("#") and not LABEL_ONLY_RE.match(code):
+                        exec_cnt = 0
 
                     if exec_cnt is not None:
                         if (
@@ -201,11 +222,10 @@ def parse_cobol_gcov(gcov_file: Path, label: str) -> CobolCovReport:
                         ):
                             entries[cur_entry] = exec_cnt
 
-                        if (
-                            cur_stmt_key is not None
-                            and exec_cnt > stmt_lines[cur_stmt_key]
-                        ):
-                            stmt_lines[cur_stmt_key] = exec_cnt
+                        if cur_stmt_key is not None:
+                            stmt_lines[cur_stmt_key] = max(
+                                stmt_lines.get(cur_stmt_key, 0), exec_cnt
+                            )
 
                         if (
                             cur_cond_line is not None
@@ -229,7 +249,7 @@ def parse_cobol_gcov(gcov_file: Path, label: str) -> CobolCovReport:
     br_hit = 0
     missed_br: list[tuple[int, int]] = []
     for cob_line, taken_list in sorted(branches.items()):
-        outcomes = taken_list[:2] if len(taken_list) >= 2 else taken_list
+        outcomes = taken_list[-2:] if len(taken_list) >= 2 else taken_list
         br_total += len(outcomes)
         for idx, cnt in enumerate(outcomes):
             if cnt > 0:
@@ -609,6 +629,15 @@ def main() -> int:
     if failed or tot_fn == 0 or tot_ln == 0 or tot_br == 0:
         return 1
 
+    era2023_flags = [
+        f"-conf={root / 'config/dialects/cobol2023.conf'}",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ]
+    if has_cobc_json_library():
+        era2023_flags.append("-DCSRD-NATIVE-JSON-GEN")
+
     era_specs = [
         (
             "cobol60",
@@ -695,12 +724,7 @@ def main() -> int:
             "cobol2023",
             "cobol/era/cobol2023/csrd_era2023.cbl",
             "-free",
-            [
-                f"-conf={root / 'config/dialects/cobol2023.conf'}",
-                "-Wall",
-                "-Wextra",
-                "-Werror",
-            ],
+            era2023_flags,
             ["copybooks/free", "copybooks/era"],
             "cobol/free/cobol_serde_lib.cbl",
             "PASS: COBOL-2023",

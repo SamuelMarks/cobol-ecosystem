@@ -31,6 +31,7 @@ docs/xml/
 .coverage.*
 coverage.json
 coverage.xml
+UNDERCOVERED.md
 
 # Tooling & IDE caches
 compile_commands.json

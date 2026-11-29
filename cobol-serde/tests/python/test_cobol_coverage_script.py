@@ -78,6 +78,30 @@ def test_helpers_and_parse_cobol_gcov(
     )
     assert isinstance(check_cobol_coverage.find_cobc_inc_dirs(), list)
 
+    # has_cobc_json_library: json-c, not found, missing line, OSError
+    monkeypatch.setattr(
+        subprocess,
+        "check_output",
+        lambda *a, **kw: "JSON library             : json-c\n",
+    )
+    assert check_cobol_coverage.has_cobc_json_library() is True
+    monkeypatch.setattr(
+        subprocess,
+        "check_output",
+        lambda *a, **kw: "JSON library             : not found\n",
+    )
+    assert check_cobol_coverage.has_cobc_json_library() is False
+    monkeypatch.setattr(
+        subprocess, "check_output", lambda *a, **kw: "GnuCOBOL info without json\n"
+    )
+    assert check_cobol_coverage.has_cobc_json_library() is False
+    monkeypatch.setattr(
+        subprocess,
+        "check_output",
+        lambda *a, **kw: (_ for _ in ()).throw(OSError("no cobc")),
+    )
+    assert check_cobol_coverage.has_cobc_json_library() is False
+
     # is_clang_compiler: True, False, OSError
     monkeypatch.setattr(subprocess, "check_output", lambda *a, **kw: "Apple clang 21")
     assert check_cobol_coverage.is_clang_compiler("cc") is True
@@ -134,7 +158,8 @@ def test_helpers_and_parse_cobol_gcov(
         "        2:   15:  if (cond) {\n"
         "branch  0 taken 1\n"
         "branch  1 taken 0\n"
-        "branch  2 never executed\n"
+        "branch  2 taken 1\n"
+        "branch  3 never executed\n"
         "        1:   16:  after_two_branches();\n"
         "        -:   17:  /* Line: 17 : IF : a.cbl */\n"
         "        1:   18:  if (single_br) {\n"
@@ -144,13 +169,17 @@ def test_helpers_and_parse_cobol_gcov(
         "        -:   21:  /* Line: 21 : Entry PROG-UNHIT : a.cbl */\n"
         "    #####:   22:  never_hit();\n"
         "        -:   23:  /* Line: 23 : DISPLAY : a.cbl */\n"
-        "    #####:   24:  unhit_disp();\n",
+        "    #####:   24:  unhit_disp();\n"
+        "        -:   25:  /* Line: 25 : Paragraph P-LABEL : a.cbl */\n"
+        "    #####:   26:  l_7:;\n"
+        "        -:   27:  /* label only with no executable C line */\n",
         encoding="utf-8",
     )
     rep = check_cobol_coverage.parse_cobol_gcov(gcov_sample, "a.cbl")
     assert rep["fn_hit"] == 1 and rep["fn_total"] == 2
     assert rep["missed_fn"] == ["PROG-UNHIT"]
     assert (23, "DISPLAY") in rep["missed_lines"]
+    assert (25, "Paragraph") not in rep["missed_lines"]
     assert (14, 1) in rep["missed_br"] and (17, 0) in rep["missed_br"]
 
 
@@ -368,12 +397,14 @@ def test_measure_functions_and_main_all_branches(
     monkeypatch.setattr(check_cobol_coverage, "measure_era_suite", lambda *_a: miss_rep)
     assert check_cobol_coverage.main() == 1
 
-    # Full pass (with existing build dir writing era-coverage.txt)
+    # Full pass (with existing build dir writing era-coverage.txt; native JSON on)
+    monkeypatch.setattr(check_cobol_coverage, "has_cobc_json_library", lambda: True)
     monkeypatch.setattr(check_cobol_coverage, "measure_era_suite", lambda *_a: ok_rep)
     assert check_cobol_coverage.main() == 0
     assert (tmp_path / "build" / "era-coverage.txt").is_file()
 
-    # Full pass when --build-dir does not exist (found via root/build fallback)
+    # Full pass when --build-dir does not exist (found via root/build fallback; native JSON off)
+    monkeypatch.setattr(check_cobol_coverage, "has_cobc_json_library", lambda: False)
     monkeypatch.setattr(
         sys,
         "argv",

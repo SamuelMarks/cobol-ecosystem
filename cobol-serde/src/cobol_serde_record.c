@@ -983,6 +983,7 @@ cobol_serde_type_parse_cpy(const char *cpy_src, cobol_serde_u32_t src_len,
 
       if (lvl == 88) {
         char cname[256];
+        char vtok[256];
         if (th->n_fields == 0u) {
           rc = COBOL_SERDE_ERR_TYPE_DEF_SYNTAX;
           break;
@@ -993,11 +994,11 @@ cobol_serde_type_parse_cpy(const char *cpy_src, cobol_serde_u32_t src_len,
           break;
         }
         while (rc == COBOL_SERDE_OK) {
-          rc = csrd_next_tok(clean, &pos, tok, &q);
-          if (tok[0] == '\0' || strcmp(tok, ".") == 0) {
+          rc = csrd_next_tok(clean, &pos, vtok, &q);
+          if (vtok[0] == '\0' || strcmp(vtok, ".") == 0) {
             break;
           }
-          strcpy(utok, tok);
+          strcpy(utok, vtok);
           rc = csrd_upcase_ip(utok);
           if (strcmp(utok, "VALUE") == 0 || strcmp(utok, "VALUES") == 0 ||
               strcmp(utok, "IS") == 0 || strcmp(utok, "ARE") == 0) {
@@ -1011,11 +1012,11 @@ cobol_serde_type_parse_cpy(const char *cpy_src, cobol_serde_u32_t src_len,
             size_t save_p;
             csrd_rec_field_t *pf = &th->fields[th->n_fields - 1u];
             csrd_cond88_range_t *grown = NULL;
-            strcpy(low_s, tok);
+            strcpy(low_s, vtok);
             high_s[0] = '\0';
             save_p = pos;
-            rc = csrd_next_tok(clean, &pos, tok, &q);
-            strcpy(utok, tok);
+            rc = csrd_next_tok(clean, &pos, vtok, &q);
+            strcpy(utok, vtok);
             rc = csrd_upcase_ip(utok);
             if (!q &&
                 (strcmp(utok, "THRU") == 0 || strcmp(utok, "THROUGH") == 0)) {
@@ -1817,6 +1818,9 @@ cobol_serde_rec_to_json_val(const cobol_serde_type_t *type_hdl,
         rc = cobol_serde_keep_err(cobol_serde_error_from_cdd(crc),
                                   cobol_serde_error_from_cdd(frc));
       }
+    } else if (fv != NULL) {
+      cdd_c_error_t frc = cdd_json_value_free(fv);
+      rc = cobol_serde_keep_err(rc, cobol_serde_error_from_cdd(frc));
     }
     act_idx++;
   }

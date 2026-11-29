@@ -444,7 +444,7 @@ csrd_scan_doc_tags(const char *slice, unsigned int len, int header_only,
         char *star = strchr(arg, '*');
         if (star != NULL && st->pfx_cnt < CSRD_MAX_META_NAMES) {
           *star = '\0';
-          if (arg[0] != '\0') {
+          if (star != arg) {
             strcpy(st->fld_pfxs[st->pfx_cnt++], arg);
           }
         }
@@ -651,13 +651,10 @@ static COBOL_SERDE_NO_DISCARD cobol_serde_error_t csrd_parse_using_params(
     int eq_sz = 0;
     int eq_is = 0;
     rc = cobol_serde_keep_err(rc, csrd_next_tok(&p, end, tok));
-    if (tok[0] == '\0') {
+    if (tok[0] == '\0' || strcmp(tok, ".") == 0) {
       break;
     }
     rc = cobol_serde_keep_err(rc, csrd_strip_dot(tok, &dot));
-    if (tok[0] == '\0') {
-      break;
-    }
     rc = cobol_serde_keep_err(rc, csrd_str_ieq(tok, "USING", &eq_u));
     rc = cobol_serde_keep_err(rc, csrd_str_ieq(tok, "RETURNING", &eq_r));
     if (eq_u) {
