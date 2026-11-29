@@ -7,8 +7,25 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
-CDD_C_BIN="${CDD_C_BIN:-$REPO_ROOT/../cdd-c/bin/cdd-c}"
-CAH_INC_DIR="${C_ABSTRACT_HTTP_SOURCE_DIR:-$REPO_ROOT/../c-abstract-http}/include"
+if [ -n "${CDD_C_BIN:-}" ]; then
+  CDD_C_BIN="$CDD_C_BIN"
+elif [ -x "$REPO_ROOT/../cdd-c/bin/cdd-c" ]; then
+  CDD_C_BIN="$REPO_ROOT/../cdd-c/bin/cdd-c"
+elif [ -x "$REPO_ROOT/../../cdd-c/bin/cdd-c" ]; then
+  CDD_C_BIN="$REPO_ROOT/../../cdd-c/bin/cdd-c"
+else
+  CDD_C_BIN="$REPO_ROOT/../cdd-c/bin/cdd-c"
+fi
+
+if [ -n "${C_ABSTRACT_HTTP_SOURCE_DIR:-}" ]; then
+  CAH_INC_DIR="$C_ABSTRACT_HTTP_SOURCE_DIR/include"
+elif [ -d "$REPO_ROOT/../c-abstract-http/include/c_abstract_http" ]; then
+  CAH_INC_DIR="$REPO_ROOT/../c-abstract-http/include"
+elif [ -d "$REPO_ROOT/../../c-abstract-http/include/c_abstract_http" ]; then
+  CAH_INC_DIR="$REPO_ROOT/../../c-abstract-http/include"
+else
+  CAH_INC_DIR="$REPO_ROOT/../c-abstract-http/include"
+fi
 
 if [ ! -x "$CDD_C_BIN" ]; then
   echo "ERROR: cdd-c binary not found or not executable at $CDD_C_BIN" >&2

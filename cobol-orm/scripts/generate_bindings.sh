@@ -16,6 +16,8 @@ CDD_BIN="${COBOL_ORM_CDD_C_BIN:-}"
 if [ -z "$CDD_BIN" ]; then
   if [ -x "$ROOT_DIR/../cdd-c/bin/cdd-c" ]; then
     CDD_BIN="$ROOT_DIR/../cdd-c/bin/cdd-c"
+  elif [ -x "$ROOT_DIR/../../cdd-c/bin/cdd-c" ]; then
+    CDD_BIN="$ROOT_DIR/../../cdd-c/bin/cdd-c"
   elif command -v cdd-c >/dev/null 2>&1; then
     CDD_BIN="$(command -v cdd-c)"
   else

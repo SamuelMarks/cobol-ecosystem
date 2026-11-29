@@ -9,7 +9,7 @@ via `(void)func(...)` casts or ignored enum-returning call expressions.
 import argparse
 import os
 import sys
-from pathlib import Path
+
 import clang.cindex
 from clang.cindex import (
     CompilationDatabase,

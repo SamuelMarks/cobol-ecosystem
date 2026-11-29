@@ -55,10 +55,15 @@ set(C_CDD_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(C_FS_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(C_FS_BUILD_TESTING OFF CACHE BOOL "" FORCE)
 
-# Consume ../c-orm when present locally, else fallback to FetchContent
+# Consume ../c-orm (or ../../c-orm in monorepo) when present locally, else fallback to FetchContent
 set(COBOL_ORM_C_ORM_DIR "" CACHE PATH "Optional local path to c-orm repository")
-if(NOT COBOL_ORM_C_ORM_DIR AND EXISTS "${CMAKE_CURRENT_LIST_DIR}/../c-orm/CMakeLists.txt")
+if(NOT COBOL_ORM_C_ORM_DIR AND DEFINED ENV{COBOL_ORM_C_ORM_DIR} AND EXISTS "$ENV{COBOL_ORM_C_ORM_DIR}/CMakeLists.txt")
+  set(COBOL_ORM_C_ORM_DIR "$ENV{COBOL_ORM_C_ORM_DIR}")
+elseif(NOT COBOL_ORM_C_ORM_DIR AND EXISTS "${CMAKE_CURRENT_LIST_DIR}/../c-orm/CMakeLists.txt")
   set(COBOL_ORM_C_ORM_DIR "${CMAKE_CURRENT_LIST_DIR}/../c-orm")
+elseif(NOT COBOL_ORM_C_ORM_DIR AND EXISTS "${CMAKE_CURRENT_LIST_DIR}/../../c-orm/CMakeLists.txt")
+  get_filename_component(_corm_local_real "${CMAKE_CURRENT_LIST_DIR}/../../c-orm" REALPATH)
+  set(COBOL_ORM_C_ORM_DIR "${_corm_local_real}")
 endif()
 
 if(COBOL_ORM_C_ORM_DIR AND EXISTS "${COBOL_ORM_C_ORM_DIR}/CMakeLists.txt")

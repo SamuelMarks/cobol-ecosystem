@@ -1,0 +1,151 @@
+# @file .pre-commit-config.yaml
+# @brief Monorepo PyPI pre-commit configuration for cobol-ecosystem
+#        (cdd-cobol, cobol-serde, cobol-abstract-http, cobol-orm).
+#        Enforces repository hygiene, multi-language formatting, strict
+#        ISO C89 + 10-standard COBOL builds, static analysis & 100% doc
+#        linting, and full C89/COBOL/Python test execution.
+
+minimum_pre_commit_version: '3.2.0'
+default_install_hook_types:
+  - pre-commit
+default_stages:
+  - pre-commit
+fail_fast: false
+
+repos:
+  # ----------------------------------------------------------------------------
+  # 1. PyPI Standard File Hygiene, Line Endings, Shebang & Schema Hooks
+  # ----------------------------------------------------------------------------
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-merge-conflict
+      - id: check-case-conflict
+      - id: check-symlinks
+      - id: destroyed-symlinks
+      - id: check-yaml
+      - id: check-json
+      - id: check-toml
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+      - id: detect-private-key
+      - id: mixed-line-ending
+        args: ['--fix=lf']
+        exclude: '(\.crlf$|/tests/fixtures/|/(generated|src/generated|ffi)/)'
+      - id: end-of-file-fixer
+        exclude: '(\.(stdin|stdout|stderr|crlf)$|/tests/fixtures/|/(generated|src/generated|ffi)/)'
+      - id: trailing-whitespace
+        args: ['--markdown-linebreak-ext=md']
+        exclude: '(\.(stdin|stdout|stderr|crlf)$|/tests/fixtures/|/(generated|src/generated|ffi)/)'
+
+  # ----------------------------------------------------------------------------
+  # 2. PyPI ISO C89 Formatting Hook (clang-format wheel)
+  # ----------------------------------------------------------------------------
+  - repo: https://github.com/pre-commit/mirrors-clang-format
+    rev: v22.1.5
+    hooks:
+      - id: clang-format
+        name: Check ISO C89 formatting (PyPI clang-format)
+        args: ['--style=file', '--dry-run', '--Werror']
+        types_or: [c, c++]
+        exclude: '^cobol-(orm|serde)/(src/)?generated/'
+
+  # ----------------------------------------------------------------------------
+  # 3. PyPI Python Linter & Formatter Hooks (ruff wheel)
+  # ----------------------------------------------------------------------------
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.0
+    hooks:
+      - id: ruff-check
+        name: Lint Python scripts & tests across monorepo (PyPI ruff)
+        args: ['--select=E,F,W,I,B', '--ignore=E501,E402']
+      - id: ruff-check
+        alias: ruff-strict-root
+        name: Strict lint & docstring check on root Python tooling (PyPI ruff)
+        files: '^(scripts|tests/python)/.*\.py$'
+        args: ['--select=E,F,W,I,B,UP,D', '--ignore=E501,D203,D213,D105,D107']
+      - id: ruff-format
+        name: Check Python formatting across monorepo (PyPI ruff-format)
+        args: ['--check']
+
+  # ----------------------------------------------------------------------------
+  # 4. PyPI Shell Script Static Analysis Hook (shellcheck-py wheel)
+  # ----------------------------------------------------------------------------
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.11.0.1
+    hooks:
+      - id: shellcheck
+        name: Lint POSIX/Bash shell scripts (PyPI shellcheck-py)
+        args: ['--severity=warning']
+
+  # ----------------------------------------------------------------------------
+  # 5. PyPI YAML Workflow & Config Linter Hook (yamllint package)
+  # ----------------------------------------------------------------------------
+  - repo: https://github.com/adrienverge/yamllint
+    rev: v1.35.1
+    hooks:
+      - id: yamllint
+        name: Lint YAML configs & GitHub workflows (PyPI yamllint)
+        args:
+          - '-d'
+          - '{extends: default, rules: {document-start: disable, line-length: disable, truthy: {check-keys: false}}}'
+
+  # ----------------------------------------------------------------------------
+  # 6. Monorepo Policy, Format, Build, Lint, Test & 100% Coverage Gates
+  # ----------------------------------------------------------------------------
+  - repo: local
+    hooks:
+      - id: policy-and-docs
+        name: Verify git policy, root Markdown links, Python 100% docs & mypy
+        description: Enforces zero git remote push policy, root Markdown anchor integrity, 100% Python doc coverage, and strict mypy on root tooling.
+        entry: python3 scripts/run_hooks.py policy-and-docs
+        language: system
+        pass_filenames: false
+        always_run: true
+        require_serial: true
+
+      - id: format-check
+        name: Verify multi-language & fixed-80 COBOL formatting
+        description: Checks canonical formatting and strict 72/80-column COBOL margins across all four subprojects.
+        entry: python3 scripts/run_hooks.py format-check
+        language: system
+        pass_filenames: false
+        always_run: true
+        require_serial: true
+
+      - id: build
+        name: Build all 4 subprojects (-Wall -Wextra -Werror)
+        description: Builds cdd-cobol, cobol-serde, cobol-abstract-http, and cobol-orm under strict C89/COBOL warnings-as-errors.
+        entry: python3 scripts/run_hooks.py build
+        language: system
+        pass_filenames: false
+        always_run: true
+        require_serial: true
+
+      - id: lint
+        name: Lint C89, COBOL, FFI drift, strong types & 100% doc coverage
+        description: Runs cppcheck, libclang enum-return & no-discard checks, cdd-c FFI zero-drift, cobc syntax, strong-type, zero-panic, and 100% doc checks across all four subprojects.
+        entry: python3 scripts/run_hooks.py lint
+        language: system
+        pass_filenames: false
+        always_run: true
+        require_serial: true
+
+      - id: test
+        name: Run all C89, 10-dialect COBOL, examples & 100% Python tests
+        description: Executes root 100%-coverage pytest suite plus all test suites across cdd-cobol, cobol-serde, cobol-abstract-http, and cobol-orm.
+        entry: python3 scripts/run_hooks.py test
+        language: system
+        pass_filenames: false
+        always_run: true
+        require_serial: true
+
+      - id: coverage
+        name: Enforce 100% C89, COBOL & Python coverage across all subprojects
+        description: Full instrumented gcovr/lcov/COBOL/Python 100% function, line, and branch coverage gate (invoke with --hook-stage manual or on pre-push).
+        entry: python3 scripts/run_hooks.py coverage
+        language: system
+        stages: [pre-push, manual]
+        pass_filenames: false
+        always_run: true
+        require_serial: true

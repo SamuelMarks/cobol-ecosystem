@@ -69,6 +69,7 @@ jobs:
           set -euo pipefail
           actionlint -color .github/workflows/*.yml
           yamllint -d "{extends: default, rules: {document-start: disable, line-length: disable, truthy: {check-keys: false}}}" \
+            .pre-commit-config.yaml \
             .github/workflows/ \
             cdd-cobol/.pre-commit-config.yaml \
             cobol-abstract-http/.pre-commit-config.yaml \

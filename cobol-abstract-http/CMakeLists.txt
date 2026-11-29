@@ -7,8 +7,14 @@ include(GNUInstallDirs)
 # ------------------------------------------------------------------------------
 # Top-Level cobol-abstract-http Options
 # ------------------------------------------------------------------------------
+set(_cah_default_upstream "${CMAKE_CURRENT_SOURCE_DIR}/../c-abstract-http")
+if(DEFINED ENV{C_ABSTRACT_HTTP_SOURCE_DIR} AND EXISTS "$ENV{C_ABSTRACT_HTTP_SOURCE_DIR}/CMakeLists.txt")
+    set(_cah_default_upstream "$ENV{C_ABSTRACT_HTTP_SOURCE_DIR}")
+elseif(NOT EXISTS "${_cah_default_upstream}/CMakeLists.txt" AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../c-abstract-http/CMakeLists.txt")
+    get_filename_component(_cah_default_upstream "${CMAKE_CURRENT_SOURCE_DIR}/../../c-abstract-http" REALPATH)
+endif()
 set(C_ABSTRACT_HTTP_SOURCE_DIR
-    "${CMAKE_CURRENT_SOURCE_DIR}/../c-abstract-http"
+    "${_cah_default_upstream}"
     CACHE PATH "Path to upstream c-abstract-http source repository"
 )
 

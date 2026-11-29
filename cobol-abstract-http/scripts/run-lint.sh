@@ -55,7 +55,15 @@ cmake -S . -B build -DCOBOL_ABSTRACT_HTTP_BUILD_TESTING=ON -DCOBOL_ABSTRACT_HTTP
 cmake --build build -j4
 
 echo "[LINT 5/7] Verifying C89 enum returns & 100.00% C89 Doxygen coverage..."
-CDD_C_DIR="${CDD_C_SOURCE_DIR:-../cdd-c}"
+if [ -n "${CDD_C_SOURCE_DIR:-}" ]; then
+  CDD_C_DIR="$CDD_C_SOURCE_DIR"
+elif [ -d "../cdd-c/scripts" ]; then
+  CDD_C_DIR="../cdd-c"
+elif [ -d "../../cdd-c/scripts" ]; then
+  CDD_C_DIR="../../cdd-c"
+else
+  CDD_C_DIR="../cdd-c"
+fi
 if [ -f "$CDD_C_DIR/scripts/check_enum_returns_clang.py" ]; then
   python3 "$CDD_C_DIR/scripts/check_enum_returns_clang.py" -p build src/ffi include tools
 fi

@@ -57,8 +57,13 @@ set(CDD_SQLITE "OFF" CACHE STRING "Disable SQLite in cdd-c (connectionless)" FOR
 set(CDD_MYSQL "OFF" CACHE STRING "Disable MySQL in cdd-c (connectionless)" FORCE)
 
 set(COBOL_SERDE_CDD_C_DIR "" CACHE PATH "Optional local path to cdd-c repository")
-if(NOT COBOL_SERDE_CDD_C_DIR AND EXISTS "${CMAKE_CURRENT_LIST_DIR}/../cdd-c/CMakeLists.txt")
+if(NOT COBOL_SERDE_CDD_C_DIR AND DEFINED ENV{COBOL_SERDE_CDD_C_DIR} AND EXISTS "$ENV{COBOL_SERDE_CDD_C_DIR}/CMakeLists.txt")
+  set(COBOL_SERDE_CDD_C_DIR "$ENV{COBOL_SERDE_CDD_C_DIR}")
+elseif(NOT COBOL_SERDE_CDD_C_DIR AND EXISTS "${CMAKE_CURRENT_LIST_DIR}/../cdd-c/CMakeLists.txt")
   get_filename_component(_csrd_cdd_real "${CMAKE_CURRENT_LIST_DIR}/../cdd-c" REALPATH)
+  set(COBOL_SERDE_CDD_C_DIR "${_csrd_cdd_real}")
+elseif(NOT COBOL_SERDE_CDD_C_DIR AND EXISTS "${CMAKE_CURRENT_LIST_DIR}/../../cdd-c/CMakeLists.txt")
+  get_filename_component(_csrd_cdd_real "${CMAKE_CURRENT_LIST_DIR}/../../cdd-c" REALPATH)
   set(COBOL_SERDE_CDD_C_DIR "${_csrd_cdd_real}")
 endif()
 
