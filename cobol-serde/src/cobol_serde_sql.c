@@ -1479,8 +1479,9 @@ cobol_serde_sql_scalar_to_literal(
 }
 
 /**
- * @brief Checks if `s[0..len)` is a SQL hex BLOB literal (`X'...'`, `BX'...'`,
- * `'\x...'`, or `0x...`) and extracts its hex digit slice `[out_hs..out_he)`.
+ * @brief Checks if `s[0..len)` is a SQL hex BLOB literal (`X`, `BX`,
+ * PostgreSQL bytea hex, or `0x` prefix) and extracts its hex digit slice
+ * `[out_hs..out_he)`.
  *
  * @param[in] s Trimmed SQL literal slice.
  * @param[in] len Byte length of `s`.

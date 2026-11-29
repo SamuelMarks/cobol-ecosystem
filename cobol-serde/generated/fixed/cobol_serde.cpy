@@ -483,7 +483,7 @@
       * | S9`).
       * @record COBOL-SERDE-SCALAR-ZONED C ABI item.
        01 COBOL-SERDE-SCALAR-ZONED CONSTANT AS 8.
-      * | @brief Boolean flag (`0` / non-zero or `'0'`/`'1'`).
+      * | @brief Boolean flag (`0` / non-zero or ASCII `0`/`1`).
       * @record COBOL-SERDE-SCALAR-BOOL C ABI item.
        01 COBOL-SERDE-SCALAR-BOOL CONSTANT AS 9.
       * | @brief Big-endian binary integer `USAGE COMP` / `COMP-4`
@@ -521,23 +521,23 @@
       * | CONFLICT`).
       * @record COBOL-SERDE-SQL-SQLITE C ABI item.
        01 COBOL-SERDE-SQL-SQLITE CONSTANT AS 0.
-      * | @brief PostgreSQL (`$1..$N`, `"ident"`, `'\x..'`,
+      * | @brief PostgreSQL (`$1..$N`, `"ident"`, hex bytea,
       * | `ARRAY[...]`).
       * @record COBOL-SERDE-SQL-POSTGRES C ABI item.
        01 COBOL-SERDE-SQL-POSTGRES CONSTANT AS 1.
-      * | @brief MySQL / MariaDB (`?`, backtick `` `ident` ``, `ON
+      * | @brief MySQL / MariaDB (`?`, backtick-quoted ident, `ON
       * | DUPLICATE KEY`).
       * @record COBOL-SERDE-SQL-MYSQL C ABI item.
        01 COBOL-SERDE-SQL-MYSQL CONSTANT AS 2.
-      * | @brief IBM Db2 for z/OS & LUW (`?`, `"ident"`, `BX'..'`,
+      * | @brief IBM Db2 for z/OS & LUW (`?`, `"ident"`, `BX` hex,
       * | `MERGE INTO`).
       * @record COBOL-SERDE-SQL-DB2 C ABI item.
        01 COBOL-SERDE-SQL-DB2 CONSTANT AS 3.
       * | @brief Generic ODBC 3.8 / T-SQL (`?`, `[ident]`, `0x..`).
       * @record COBOL-SERDE-SQL-ODBC C ABI item.
        01 COBOL-SERDE-SQL-ODBC CONSTANT AS 4.
-      * | @brief Strict ISO/IEC 9075 ANSI SQL (`?`, `"ident"`,
-      * | `X'..'`).
+      * | @brief Strict ISO/IEC 9075 ANSI SQL (`?`, `"ident"`, `X`
+      * | hex).
       * @record COBOL-SERDE-SQL-ANSI C ABI item.
        01 COBOL-SERDE-SQL-ANSI CONSTANT AS 5.
       * @record COBOL-SERDE-SQL-DIALECT-ITEM C ABI item.

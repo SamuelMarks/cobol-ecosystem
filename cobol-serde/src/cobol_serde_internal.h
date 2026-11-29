@@ -231,7 +231,7 @@ typedef struct csrd_rec_field {
 } csrd_rec_field_t;
 
 /**
- * @brief Concrete Copybook / Record / Typedef / Class descriptor (`'CSTY'`).
+ * @brief Concrete Copybook / Record / Typedef / Class descriptor (`CSTY`).
  */
 struct cobol_serde_type {
   /** @brief Handle magic tag (`COBOL_SERDE_MAGIC_TYPE` or `CSRD_FREED_MAGIC`).

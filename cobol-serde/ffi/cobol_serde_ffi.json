@@ -633,7 +633,7 @@
         {
           "name": "COBOL_SERDE_SCALAR_BOOL",
           "value": "9",
-          "doc": "@brief Boolean flag (`0` / non-zero or `'0'`/`'1'`).",
+          "doc": "@brief Boolean flag (`0` / non-zero or ASCII `0`/`1`).",
           "raw_spelling": "9"
         },
         {
@@ -658,19 +658,19 @@
         {
           "name": "COBOL_SERDE_SQL_POSTGRES",
           "value": "1",
-          "doc": "@brief PostgreSQL (`$1..$N`, `\"ident\"`, `'\\x..'`, `ARRAY[...]`).",
+          "doc": "@brief PostgreSQL (`$1..$N`, `\"ident\"`, hex bytea, `ARRAY[...]`).",
           "raw_spelling": "1"
         },
         {
           "name": "COBOL_SERDE_SQL_MYSQL",
           "value": "2",
-          "doc": "@brief MySQL / MariaDB (`?`, backtick `` `ident` ``, `ON DUPLICATE KEY`).",
+          "doc": "@brief MySQL / MariaDB (`?`, backtick-quoted ident, `ON DUPLICATE KEY`).",
           "raw_spelling": "2"
         },
         {
           "name": "COBOL_SERDE_SQL_DB2",
           "value": "3",
-          "doc": "@brief IBM Db2 for z/OS & LUW (`?`, `\"ident\"`, `BX'..'`, `MERGE INTO`).",
+          "doc": "@brief IBM Db2 for z/OS & LUW (`?`, `\"ident\"`, `BX` hex, `MERGE INTO`).",
           "raw_spelling": "3"
         },
         {
@@ -682,7 +682,7 @@
         {
           "name": "COBOL_SERDE_SQL_ANSI",
           "value": "5",
-          "doc": "@brief Strict ISO/IEC 9075 ANSI SQL (`?`, `\"ident\"`, `X'..'`).",
+          "doc": "@brief Strict ISO/IEC 9075 ANSI SQL (`?`, `\"ident\"`, `X` hex).",
           "raw_spelling": "5"
         }
       ]
@@ -12127,7 +12127,7 @@
     {
       "kind": 3,
       "name": "cobol_serde_sql_quote_ident",
-      "doc": "@brief Quotes an identifier safely for `dialect` (`\"col\"`, `` `col` ``,\n`[col]`).\n@param[in] ident_buf Raw SQL identifier buffer.\n@param[in] ident_len Byte length of `ident_buf`.\n@param[in] dialect Target SQL dialect.\n@param[out] out_sql Destination space-padded buffer.\n@param[in] sql_cap Capacity of `out_sql`.\n@param[out] out_len Receives exact quoted identifier length.\n@return `COBOL_SERDE_OK` or error code.",
+      "doc": "@brief Quotes an identifier safely for `dialect` (`\"col\"`, MySQL backtick, or\n`[col]`).\n@param[in] ident_buf Raw SQL identifier buffer.\n@param[in] ident_len Byte length of `ident_buf`.\n@param[in] dialect Target SQL dialect.\n@param[out] out_sql Destination space-padded buffer.\n@param[in] sql_cap Capacity of `out_sql`.\n@param[out] out_len Receives exact quoted identifier length.\n@return `COBOL_SERDE_OK` or error code.",
       "return_or_base_type": {
         "kind": 6,
         "is_const": 0,
@@ -12339,7 +12339,7 @@
     {
       "kind": 3,
       "name": "cobol_serde_sql_scalar_from_literal",
-      "doc": "@brief Parses a SQL scalar literal (`'...'`, number, hex blob, `NULL`) into\nwire bytes.\n@param[in] sql_lit Input SQL literal text.\n@param[in] lit_len Byte length of `sql_lit`.\n@param[in] scalar_kind Target wire scalar kind.\n@param[in] digits Total numeric digits.\n@param[in] scale Implied fractional digits.\n@param[in] is_signed Non-zero if signed numeric.\n@param[in] wire_opts Optional wire options.\n@param[out] out_bytes Destination COBOL scalar buffer.\n@param[in] byte_cap Byte width/capacity of `out_bytes`.\n@param[out] out_is_null Optional flag receiving `1` on SQL `NULL` (`NULL` if\nnon-nullable).\n@return `COBOL_SERDE_OK` or error code.",
+      "doc": "@brief Parses a SQL scalar literal (quoted string, number, hex blob, `NULL`)\ninto wire bytes.\n@param[in] sql_lit Input SQL literal text.\n@param[in] lit_len Byte length of `sql_lit`.\n@param[in] scalar_kind Target wire scalar kind.\n@param[in] digits Total numeric digits.\n@param[in] scale Implied fractional digits.\n@param[in] is_signed Non-zero if signed numeric.\n@param[in] wire_opts Optional wire options.\n@param[out] out_bytes Destination COBOL scalar buffer.\n@param[in] byte_cap Byte width/capacity of `out_bytes`.\n@param[out] out_is_null Optional flag receiving `1` on SQL `NULL` (`NULL` if\nnon-nullable).\n@return `COBOL_SERDE_OK` or error code.",
       "return_or_base_type": {
         "kind": 6,
         "is_const": 0,
@@ -12731,7 +12731,7 @@
     {
       "kind": 3,
       "name": "cobol_serde_sql_scalar_arr_to_pg_array",
-      "doc": "@brief Serializes a COBOL `OCCURS` scalar array into SQL `ARRAY[...]` /\n`'{...}'`.\n@param[in] scalar_kind Wire scalar kind.\n@param[in] elem_array Contiguous scalar array bytes.\n@param[in] elem_stride Byte stride of each element.\n@param[in] elem_count Number of elements.\n@param[in] digits Total numeric digits.\n@param[in] scale Implied fractional digits.\n@param[in] is_signed Non-zero if signed numeric.\n@param[in] brace_style Non-zero for PostgreSQL `'{a,b}'`, `0` for\n`ARRAY[a,b]`.\n@param[in] wire_opts Optional wire options.\n@param[out] out_sql Destination SQL array literal buffer.\n@param[in] sql_cap Capacity of `out_sql`.\n@param[out] out_len Receives exact SQL literal length.\n@return `COBOL_SERDE_OK` or error code.",
+      "doc": "@brief Serializes a COBOL `OCCURS` scalar array into SQL `ARRAY[...]` or\nPostgreSQL brace-list syntax.\n@param[in] scalar_kind Wire scalar kind.\n@param[in] elem_array Contiguous scalar array bytes.\n@param[in] elem_stride Byte stride of each element.\n@param[in] elem_count Number of elements.\n@param[in] digits Total numeric digits.\n@param[in] scale Implied fractional digits.\n@param[in] is_signed Non-zero if signed numeric.\n@param[in] brace_style Non-zero for PostgreSQL brace-list `{a,b}`, `0` for\n`ARRAY[a,b]`.\n@param[in] wire_opts Optional wire options.\n@param[out] out_sql Destination SQL array literal buffer.\n@param[in] sql_cap Capacity of `out_sql`.\n@param[out] out_len Receives exact SQL literal length.\n@return `COBOL_SERDE_OK` or error code.",
       "return_or_base_type": {
         "kind": 6,
         "is_const": 0,
@@ -12867,7 +12867,7 @@
     {
       "kind": 3,
       "name": "cobol_serde_sql_scalar_arr_from_pg_array",
-      "doc": "@brief Hydrates a COBOL `OCCURS` scalar array from SQL `ARRAY[...]` or\n`'{...}'`.\n@param[in] sql_arr Input SQL array literal text.\n@param[in] sql_len Byte length of `sql_arr`.\n@param[in] scalar_kind Target wire scalar kind.\n@param[in] elem_stride Byte stride of each element.\n@param[in] digits Total numeric digits.\n@param[in] scale Implied fractional digits.\n@param[in] is_signed Non-zero if signed numeric.\n@param[in] wire_opts Optional wire options.\n@param[out] out_elem_array Destination contiguous scalar array.\n@param[in] max_elems Element capacity of `out_elem_array`.\n@param[out] out_count Receives exact element count.\n@return `COBOL_SERDE_OK` or error code.",
+      "doc": "@brief Hydrates a COBOL `OCCURS` scalar array from SQL `ARRAY[...]` or\nPostgreSQL brace-list syntax.\n@param[in] sql_arr Input SQL array literal text.\n@param[in] sql_len Byte length of `sql_arr`.\n@param[in] scalar_kind Target wire scalar kind.\n@param[in] elem_stride Byte stride of each element.\n@param[in] digits Total numeric digits.\n@param[in] scale Implied fractional digits.\n@param[in] is_signed Non-zero if signed numeric.\n@param[in] wire_opts Optional wire options.\n@param[out] out_elem_array Destination contiguous scalar array.\n@param[in] max_elems Element capacity of `out_elem_array`.\n@param[out] out_count Receives exact element count.\n@return `COBOL_SERDE_OK` or error code.",
       "return_or_base_type": {
         "kind": 6,
         "is_const": 0,

@@ -9675,8 +9675,8 @@
            GOBACK.
        END PROGRAM COBOL-SERDE-REC-FROM-FORM.
 
-      * | @brief Quotes an identifier safely for `dialect` (`"col"`, ``
-      * `col` ``,
+      * | @brief Quotes an identifier safely for `dialect` (`"col"`,
+      * MySQL backtick, or
       * | `[col]`).
       * | @param[in] ident_buf Raw SQL identifier buffer.
       * | @param[in] ident_len Byte length of `ident_buf`.
@@ -9829,9 +9829,9 @@
            GOBACK.
        END PROGRAM COBOL-SERDE-SQL-SCALAR-TO-959.
 
-      * | @brief Parses a SQL scalar literal (`'...'`, number, hex blob,
-      * `NULL`) into
-      * | wire bytes.
+      * | @brief Parses a SQL scalar literal (quoted string, number, hex
+      * blob, `NULL`)
+      * | into wire bytes.
       * | @param[in] sql_lit Input SQL literal text.
       * | @param[in] lit_len Byte length of `sql_lit`.
       * | @param[in] scalar_kind Target wire scalar kind.
@@ -10102,8 +10102,8 @@
        END PROGRAM COBOL-SERDE-SQL-SCALAR-ARR-34D.
 
       * | @brief Serializes a COBOL `OCCURS` scalar array into SQL
-      * `ARRAY[...]` /
-      * | `'{...}'`.
+      * `ARRAY[...]` or
+      * | PostgreSQL brace-list syntax.
       * | @param[in] scalar_kind Wire scalar kind.
       * | @param[in] elem_array Contiguous scalar array bytes.
       * | @param[in] elem_stride Byte stride of each element.
@@ -10111,8 +10111,8 @@
       * | @param[in] digits Total numeric digits.
       * | @param[in] scale Implied fractional digits.
       * | @param[in] is_signed Non-zero if signed numeric.
-      * | @param[in] brace_style Non-zero for PostgreSQL `'{a,b}'`, `0`
-      * for
+      * | @param[in] brace_style Non-zero for PostgreSQL brace-list
+      * `{a,b}`, `0` for
       * | `ARRAY[a,b]`.
       * | @param[in] wire_opts Optional wire options.
       * | @param[out] out_sql Destination SQL array literal buffer.
@@ -10197,7 +10197,7 @@
 
       * | @brief Hydrates a COBOL `OCCURS` scalar array from SQL
       * `ARRAY[...]` or
-      * | `'{...}'`.
+      * | PostgreSQL brace-list syntax.
       * | @param[in] sql_arr Input SQL array literal text.
       * | @param[in] sql_len Byte length of `sql_arr`.
       * | @param[in] scalar_kind Target wire scalar kind.

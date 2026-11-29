@@ -4,7 +4,7 @@
  * all 6 dialects (`SQLITE`, `POSTGRES`, `MYSQL`, `DB2`, `ODBC`, `ANSI`), all 4
  * parameter modes (`INLINE`, `QMARK`, `DOLLAR`, `COLON`), all 11 scalar kinds,
  * DDL <-> Copybook (`FREE`, `FIXED`, `DCLGEN`), `INSERT`/`UPSERT`/`UPDATE`/
- * `SELECT`, `VALUES` & `ARRAY[...]`/`'{...}'` parsers, and `sql_row_t` /
+ * `SELECT`, `VALUES` & `ARRAY[...]` / brace-list parsers, and `sql_row_t` /
  * `sql_rowset_t` / `sql_params_t` handles & error guards.
  * @defgroup cobol_serde_tests_sql Connectionless SQL Serde Suite
  * @{
@@ -549,7 +549,7 @@ static int test_sql_handles_rows_rowsets_and_params(void) {
 /**
  * @brief Tests identifier quoting, all 11 scalar kinds to/from SQL literals &
  * rows, `IN (...)` lists across all parameter modes, and PostgreSQL
- * `ARRAY[...]` / `'{...}'` roundtrips & error paths.
+ * `ARRAY[...]` / brace-list roundtrips & error paths.
  * @return `0` on success, non-zero on failure.
  */
 static int test_sql_scalars_and_scalar_arrays(void) {

@@ -34,55 +34,55 @@ extern "C" {
 /** @brief Maximum concurrent slots per handle kind in the legacy registry. */
 #define COBOL_SERDE_LEGACY_MAX_SLOTS 256
 
-/** @brief Magic tag `'CSVL'` (`0x4353564C`) for `cobol_serde_val_t`. */
+/** @brief Magic tag `CSVL` (`0x4353564C`) for `cobol_serde_val_t`. */
 #define COBOL_SERDE_MAGIC_VAL 0x4353564Cu
-/** @brief Magic tag `'CSOB'` (`0x43534F42`) for `cobol_serde_obj_t`. */
+/** @brief Magic tag `CSOB` (`0x43534F42`) for `cobol_serde_obj_t`. */
 #define COBOL_SERDE_MAGIC_OBJ 0x43534F42u
-/** @brief Magic tag `'CSAR'` (`0x43534152`) for `cobol_serde_arr_t`. */
+/** @brief Magic tag `CSAR` (`0x43534152`) for `cobol_serde_arr_t`. */
 #define COBOL_SERDE_MAGIC_ARR 0x43534152u
-/** @brief Magic tag `'CSPS'` (`0x43535053`) for `cobol_serde_push_t`. */
+/** @brief Magic tag `CSPS` (`0x43535053`) for `cobol_serde_push_t`. */
 #define COBOL_SERDE_MAGIC_PUSH 0x43535053u
-/** @brief Magic tag `'CSTY'` (`0x43535459`) for `cobol_serde_type_t`. */
+/** @brief Magic tag `CSTY` (`0x43535459`) for `cobol_serde_type_t`. */
 #define COBOL_SERDE_MAGIC_TYPE 0x43535459u
-/** @brief Magic tag `'CSEN'` (`0x4353454E`) for `cobol_serde_enum_t`. */
+/** @brief Magic tag `CSEN` (`0x4353454E`) for `cobol_serde_enum_t`. */
 #define COBOL_SERDE_MAGIC_ENUM 0x4353454Eu
-/** @brief Magic tag `'CSRW'` (`0x43535257`) for `cobol_serde_sql_row_t`. */
+/** @brief Magic tag `CSRW` (`0x43535257`) for `cobol_serde_sql_row_t`. */
 #define COBOL_SERDE_MAGIC_SQL_ROW 0x43535257u
-/** @brief Magic tag `'CSRS'` (`0x43535253`) for `cobol_serde_sql_rowset_t`. */
+/** @brief Magic tag `CSRS` (`0x43535253`) for `cobol_serde_sql_rowset_t`. */
 #define COBOL_SERDE_MAGIC_SQL_ROWSET 0x43535253u
-/** @brief Magic tag `'CSPM'` (`0x4353504D`) for `cobol_serde_sql_params_t`. */
+/** @brief Magic tag `CSPM` (`0x4353504D`) for `cobol_serde_sql_params_t`. */
 #define COBOL_SERDE_MAGIC_SQL_PARAMS 0x4353504Du
 
 /* ========================================================================= *
  * 9 Distinct Strongly-Typed Incomplete Opaque Handle Declarations           *
  * ========================================================================= */
 
-/** @brief Opaque JSON DOM value handle (`magic = 'CSVL'`). */
+/** @brief Opaque JSON DOM value handle (`magic = CSVL`). */
 typedef struct cobol_serde_val cobol_serde_val_t;
 
-/** @brief Opaque JSON DOM object handle (`magic = 'CSOB'`). */
+/** @brief Opaque JSON DOM object handle (`magic = CSOB`). */
 typedef struct cobol_serde_obj cobol_serde_obj_t;
 
-/** @brief Opaque JSON DOM array handle (`magic = 'CSAR'`). */
+/** @brief Opaque JSON DOM array handle (`magic = CSAR`). */
 typedef struct cobol_serde_arr cobol_serde_arr_t;
 
-/** @brief Opaque non-blocking push JSON parser handle (`magic = 'CSPS'`). */
+/** @brief Opaque non-blocking push JSON parser handle (`magic = CSPS`). */
 typedef struct cobol_serde_push cobol_serde_push_t;
 
 /** @brief Opaque Copybook / `01` Record / `TYPEDEF` / `CLASS-ID` handle
- * (`'CSTY'`). */
+ * (`CSTY`). */
 typedef struct cobol_serde_type cobol_serde_type_t;
 
-/** @brief Opaque Enum / Level-`88` condition descriptor handle (`'CSEN'`). */
+/** @brief Opaque Enum / Level-`88` condition descriptor handle (`CSEN`). */
 typedef struct cobol_serde_enum cobol_serde_enum_t;
 
-/** @brief Opaque driver-agnostic typed SQL row map handle (`'CSRW'`). */
+/** @brief Opaque driver-agnostic typed SQL row map handle (`CSRW`). */
 typedef struct cobol_serde_sql_row cobol_serde_sql_row_t;
 
-/** @brief Opaque ordered dynamic SQL rowset handle (`'CSRS'`). */
+/** @brief Opaque ordered dynamic SQL rowset handle (`CSRS`). */
 typedef struct cobol_serde_sql_rowset cobol_serde_sql_rowset_t;
 
-/** @brief Opaque ordered typed SQL bind-parameter vector handle (`'CSPM'`). */
+/** @brief Opaque ordered typed SQL bind-parameter vector handle (`CSPM`). */
 typedef struct cobol_serde_sql_params cobol_serde_sql_params_t;
 
 /* ========================================================================= *
@@ -211,7 +211,7 @@ typedef enum cobol_serde_scalar_kind {
   COBOL_SERDE_SCALAR_COMP3 = 7,
   /** @brief Zoned decimal `USAGE DISPLAY` (`PIC 9(p)V9(s)` / `PIC S9`). */
   COBOL_SERDE_SCALAR_ZONED = 8,
-  /** @brief Boolean flag (`0` / non-zero or `'0'`/`'1'`). */
+  /** @brief Boolean flag (`0` / non-zero or ASCII `0`/`1`). */
   COBOL_SERDE_SCALAR_BOOL = 9,
   /** @brief Big-endian binary integer `USAGE COMP` / `COMP-4` (2/4/8 bytes). */
   COBOL_SERDE_SCALAR_COMP = 10
@@ -223,16 +223,16 @@ typedef enum cobol_serde_scalar_kind {
 typedef enum cobol_serde_sql_dialect {
   /** @brief SQLite 3 (`?` / `:N` placeholders, `"ident"`, `ON CONFLICT`). */
   COBOL_SERDE_SQL_SQLITE = 0,
-  /** @brief PostgreSQL (`$1..$N`, `"ident"`, `'\x..'`, `ARRAY[...]`). */
+  /** @brief PostgreSQL (`$1..$N`, `"ident"`, hex bytea, `ARRAY[...]`). */
   COBOL_SERDE_SQL_POSTGRES = 1,
-  /** @brief MySQL / MariaDB (`?`, backtick `` `ident` ``, `ON DUPLICATE KEY`).
+  /** @brief MySQL / MariaDB (`?`, backtick-quoted ident, `ON DUPLICATE KEY`).
    */
   COBOL_SERDE_SQL_MYSQL = 2,
-  /** @brief IBM Db2 for z/OS & LUW (`?`, `"ident"`, `BX'..'`, `MERGE INTO`). */
+  /** @brief IBM Db2 for z/OS & LUW (`?`, `"ident"`, `BX` hex, `MERGE INTO`). */
   COBOL_SERDE_SQL_DB2 = 3,
   /** @brief Generic ODBC 3.8 / T-SQL (`?`, `[ident]`, `0x..`). */
   COBOL_SERDE_SQL_ODBC = 4,
-  /** @brief Strict ISO/IEC 9075 ANSI SQL (`?`, `"ident"`, `X'..'`). */
+  /** @brief Strict ISO/IEC 9075 ANSI SQL (`?`, `"ident"`, `X` hex). */
   COBOL_SERDE_SQL_ANSI = 5
 } cobol_serde_sql_dialect_t;
 

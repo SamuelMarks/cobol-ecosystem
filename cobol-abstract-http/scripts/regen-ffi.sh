@@ -7,14 +7,14 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
-if [ -n "${CDD_C_BIN:-}" ]; then
-  CDD_C_BIN="$CDD_C_BIN"
-elif [ -x "$REPO_ROOT/../cdd-c/bin/cdd-c" ]; then
-  CDD_C_BIN="$REPO_ROOT/../cdd-c/bin/cdd-c"
-elif [ -x "$REPO_ROOT/../../cdd-c/bin/cdd-c" ]; then
-  CDD_C_BIN="$REPO_ROOT/../../cdd-c/bin/cdd-c"
-else
-  CDD_C_BIN="$REPO_ROOT/../cdd-c/bin/cdd-c"
+if [ -z "${CDD_C_BIN:-}" ]; then
+  if [ -x "$REPO_ROOT/../cdd-c/bin/cdd-c" ]; then
+    CDD_C_BIN="$REPO_ROOT/../cdd-c/bin/cdd-c"
+  elif [ -x "$REPO_ROOT/../../cdd-c/bin/cdd-c" ]; then
+    CDD_C_BIN="$REPO_ROOT/../../cdd-c/bin/cdd-c"
+  else
+    CDD_C_BIN="$REPO_ROOT/../cdd-c/bin/cdd-c"
+  fi
 fi
 
 if [ -n "${C_ABSTRACT_HTTP_SOURCE_DIR:-}" ]; then

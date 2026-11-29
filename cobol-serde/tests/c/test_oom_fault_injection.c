@@ -346,7 +346,7 @@ static int test_oom_modules_i_j_l_m(void) {
 /**
  * @brief Sweeps OOM countdowns exhaustively across Module K SQL (`sql_row_t`,
  * `sql_rowset_t`, `sql_params_t`, identifier quoting, scalar literals,
- * `IN (...)` lists, PostgreSQL `ARRAY[...]`/`'{...}'`, DDL <-> Copybook,
+ * `IN (...)` lists, PostgreSQL `ARRAY[...]` / brace-list, DDL <-> Copybook,
  * `SELECT`, `INSERT`, `UPSERT` including Db2 `MERGE`, `UPDATE`, and `VALUES`).
  * @return `0` on success, non-zero on failure.
  */
