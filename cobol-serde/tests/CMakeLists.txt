@@ -33,7 +33,7 @@ if(GnuCOBOL_FOUND)
 
   macro(csrd_add_cobol_test TEST_NAME SRC_FILE STD_FLAG FMT_FLAG WARN_FLAGS INC_DIR EXTRA_OBJ PASS_REGEX)
     if(EXISTS "${SRC_FILE}")
-      set(_out_bin "${_csrd_cobol_test_dir}/${TEST_NAME}")
+      set(_out_bin "${_csrd_cobol_test_dir}/${TEST_NAME}${CMAKE_EXECUTABLE_SUFFIX}")
       set(_cobc_args -x -static ${FMT_FLAG} ${WARN_FLAGS})
       if(NOT "${STD_FLAG}" STREQUAL "")
         list(APPEND _cobc_args ${STD_FLAG})
@@ -49,10 +49,14 @@ if(GnuCOBOL_FOUND)
         list(APPEND _cobc_args "${EXTRA_OBJ}")
         list(APPEND _deps "${EXTRA_OBJ}")
       endif()
-      if(APPLE OR WIN32)
+      if(APPLE)
         list(APPEND _cobc_args
           "$<TARGET_FILE:cobol_serde_ffi>"
           "-Q" "-Wl,-rpath,$<TARGET_FILE_DIR:cobol_serde_ffi>"
+        )
+      elseif(WIN32)
+        list(APPEND _cobc_args
+          "$<TARGET_LINKER_FILE:cobol_serde_ffi>"
         )
       else()
         list(APPEND _cobc_args
@@ -134,19 +138,39 @@ if(GnuCOBOL_FOUND)
       "-conf=${PROJECT_SOURCE_DIR}/config/dialects/cobol2002.conf" "-fixed" "${_cobc_warn_strict}" "${PROJECT_SOURCE_DIR}/copybooks/era" "" "PASS: COBOL-2002")
   endif()
   if(COBOL_SERDE_BUILD_FREE)
+    set(_csrd_pic_u_probe "${CMAKE_CURRENT_BINARY_DIR}/csrd_pic_u_probe.cbl")
+    file(WRITE "${_csrd_pic_u_probe}"
+      ">>SOURCE FORMAT IS FREE\n"
+      "IDENTIFICATION DIVISION.\n"
+      "PROGRAM-ID. PICUPROBE.\n"
+      "DATA DIVISION.\n"
+      "WORKING-STORAGE SECTION.\n"
+      "01 U-ITEM PIC U(4) VALUE \"TEST\".\n"
+      "PROCEDURE DIVISION.\n"
+      "    GOBACK.\n"
+    )
+    execute_process(
+      COMMAND "${GNUCOBOL_COBC_EXECUTABLE}" -fsyntax-only -free -Wall -Wextra -Werror "${_csrd_pic_u_probe}"
+      RESULT_VARIABLE _csrd_pic_u_rc
+      OUTPUT_QUIET ERROR_QUIET
+    )
+    set(_csrd_era2023_flags "-conf=${PROJECT_SOURCE_DIR}/config/dialects/cobol2023.conf")
+    if(_csrd_pic_u_rc EQUAL 0)
+      list(APPEND _csrd_era2023_flags "-DCSRD-NATIVE-PIC-U")
+    endif()
     csrd_add_cobol_test(cobol_era_2014
       "${PROJECT_SOURCE_DIR}/cobol/era/cobol2014/csrd_era2014.cbl"
       "-conf=${PROJECT_SOURCE_DIR}/config/dialects/cobol2014.conf" "-free" "${_cobc_warn_strict}" "${PROJECT_SOURCE_DIR}/copybooks/free"
       "${COBOL_SERDE_MOD_DIR}/cobol_serde_lib_free.o" "PASS: COBOL-2014")
     csrd_add_cobol_test(cobol_era_2023
       "${PROJECT_SOURCE_DIR}/cobol/era/cobol2023/csrd_era2023.cbl"
-      "-conf=${PROJECT_SOURCE_DIR}/config/dialects/cobol2023.conf" "-free" "${_cobc_warn_strict}" "${PROJECT_SOURCE_DIR}/copybooks/free"
+      "${_csrd_era2023_flags}" "-free" "${_cobc_warn_strict}" "${PROJECT_SOURCE_DIR}/copybooks/free"
       "${COBOL_SERDE_MOD_DIR}/cobol_serde_lib_free.o" "PASS: COBOL-2023")
   endif()
 
   # Self-hosted tool unit tests (TTOOLS.cbl)
   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/cobol/TTOOLS.cbl" AND TARGET cobol_serde_ffi)
-    set(_ttools_bin "${_csrd_cobol_test_dir}/test_cobol_tools")
+    set(_ttools_bin "${_csrd_cobol_test_dir}/test_cobol_tools${CMAKE_EXECUTABLE_SUFFIX}")
     set(_ttools_args -x -static -free -Wall -Wextra -Werror -Wcall-params
       -I "${PROJECT_SOURCE_DIR}/copybooks/free"
       -o "${_ttools_bin}"
@@ -158,10 +182,14 @@ if(GnuCOBOL_FOUND)
       "${PROJECT_SOURCE_DIR}/tools/CSRDCOVR.cbl"
       "${PROJECT_SOURCE_DIR}/tools/CSRDCOVC.cbl"
     )
-    if(APPLE OR WIN32)
+    if(APPLE)
       list(APPEND _ttools_args
         "$<TARGET_FILE:cobol_serde_ffi>"
         "-Q" "-Wl,-rpath,$<TARGET_FILE_DIR:cobol_serde_ffi>"
+      )
+    elseif(WIN32)
+      list(APPEND _ttools_args
+        "$<TARGET_LINKER_FILE:cobol_serde_ffi>"
       )
     else()
       list(APPEND _ttools_args

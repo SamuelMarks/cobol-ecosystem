@@ -3,7 +3,7 @@
 [![C89 Strict](https://img.shields.io/badge/C-ISO%20C89%20pedantic-blue)](#quality-gates--verification)
 [![COBOL Standards](https://img.shields.io/badge/COBOL-60%20..%202023%20(10%2F10)-brightgreen)](#10-standard-cobol-compatibility-matrix)
 [![Doc Coverage](https://img.shields.io/badge/doc%20coverage-100%25-brightgreen)](#quality-gates--verification)
-[![Line Coverage](https://img.shields.io/badge/line%20coverage-100%25%20(13842%2F13842)-brightgreen)](#quality-gates--verification)
+[![Line Coverage](https://img.shields.io/badge/line%20coverage-100%25%20(13845%2F13845)-brightgreen)](#quality-gates--verification)
 [![Branch Coverage](https://img.shields.io/badge/branch%20coverage-100%25%20(7378%2F7378)-brightgreen)](#quality-gates--verification)
 [![Function Coverage](https://img.shields.io/badge/function%20coverage-100%25%20(866%2F866)-brightgreen)](#quality-gates--verification)
 [![License](https://img.shields.io/badge/license-Apache--2.0%20OR%20MIT-blue)](#license)
@@ -170,7 +170,7 @@ All 8 runnable examples (4 Free-format + 4 strict 72-column Fixed-80) are built 
 
 ## Quality Gates & Verification
 
-- **100.0% test coverage** (function `866/866`, line `13842/13842`, branch `7378/7378`) enforced across C89 (`src/*.c`, `src/generated/*.c` via `gcovr` + deterministic OOM fault-injection countdowns), COBOL (`csrd-inst` + `csrd-cov-check` + `scripts/check_cobol_coverage.py` across SDK, Tools, and all 10 COBOL standards), and Python (`pytest` + `coverage.py --branch --fail-under=100` across `scripts/*.py`).
+- **100.0% test coverage** (function `866/866`, line `13845/13845`, branch `7378/7378`) enforced across C89 (`src/*.c`, `src/generated/*.c` via `gcovr` + deterministic OOM fault-injection countdowns), COBOL (`csrd-inst` + `csrd-cov-check` + `scripts/check_cobol_coverage.py` across SDK, Tools, and all 10 COBOL standards), and Python (`pytest` + `coverage.py --branch --fail-under=100` across `scripts/*.py`).
 - **100.0% documentation coverage** (`arg`, `function`, `class`, `file`, `module`) enforced via `Doxygen` (`WARN_AS_ERROR = YES`), `scripts/check_c_docs.py`, `scripts/check_py_docs.py`, `bin/csrd-doc-check`, and `scripts/check_cobol_docs.py`.
 - **Strong Typing & Zero Panics**: Single unified `cobol_serde_error_t` <-> `01 CSRD-ERROR` enum, `COBOL_SERDE_NO_DISCARD` on 100% of C functions (`check_enum_returns_clang.py` + `check_no_discard_void_clang.py`), 9 magic+generation handle types (`bin/csrd-type-check`), and zero `STOP RUN` / `abort()` / `exit()` library panics (`bin/csrd-lint`).
 

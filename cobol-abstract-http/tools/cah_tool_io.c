@@ -1863,7 +1863,7 @@ static NO_DISCARD cah_tool_err_t cah_inst_put_dot(cah_inst_writer_t *w) {
 /**
  * @brief Emits a coverage probe `CALL` line and records a TSV row.
  * @param[in,out] w Instrumenter writer state.
- * @param[in] kind Probe metric kind (`'F'`, `'L'`, or `'B'`).
+ * @param[in] kind Probe metric kind (F, L, or B).
  * @param[in] line_no 1-based original COBOL line number.
  * @param[in] detail Human-readable unit/statement/branch label.
  * @return CAH_TOOL_OK.

@@ -25,7 +25,7 @@ if [ ! -x "$STD_BUILD_DIR/bin/csrd-doc-check" ]; then
   cmake -S . -B "$STD_BUILD_DIR" \
     -DCOBOL_SERDE_BUILD_TESTS=ON \
     -DCOBOL_SERDE_STRICT_LINT=ON \
-    "${CMAKE_EXTRA_ARGS[@]}"
+    ${CMAKE_EXTRA_ARGS[@]+"${CMAKE_EXTRA_ARGS[@]}"}
   cmake --build "$STD_BUILD_DIR" -j"$JOBS"
 fi
 
@@ -36,7 +36,7 @@ cmake -S . -B "$COV_BUILD_DIR" \
   -DCOBOL_SERDE_BUILD_FIXED=ON \
   -DCOBOL_SERDE_ENABLE_COVERAGE=ON \
   -DCOBOL_SERDE_STRICT_LINT=ON \
-  "${CMAKE_EXTRA_ARGS[@]}"
+  ${CMAKE_EXTRA_ARGS[@]+"${CMAKE_EXTRA_ARGS[@]}"}
 cmake --build "$COV_BUILD_DIR" -j"$JOBS"
 
 echo "[COV 2/6] Executing CTest suite for C89 gcov/llvm-cov coverage..."
@@ -120,11 +120,11 @@ done
 LINK_BOTH_LIBS=()
 if [ "$(uname -s)" = "Linux" ]; then
   LINK_BOTH_LIBS=(
-    -Q -Wl,--no-as-needed
+    -Q "-Wl,--no-as-needed"
     -Q "$FFI_SHLIB"
-    -Q -Wl,--as-needed
+    -Q "-Wl,--as-needed"
     -Q "-Wl,-rpath,$SHLIB_DIR"
-    -Q -Wl,--export-dynamic
+    -Q "-Wl,--export-dynamic"
   )
 else
   LINK_BOTH_LIBS=(
@@ -177,7 +177,7 @@ python3 -m coverage json --data-file "$PY_COV_DATA" \
 
 python3 scripts/generate_undercovered.py --cov-dir "$COV_BUILD_DIR"
 
-if [ "$RUN_ASAN" = "1" ] && [ "$(uname -s)" != "MINGW64_NT"* ]; then
+if [ "$RUN_ASAN" = "1" ] && [[ "$(uname -s)" != MINGW* ]]; then
   echo "[COV 6/6] Verifying C89 memory safety under ASan+UBSan in $ASAN_BUILD_DIR..."
   cmake -S . -B "$ASAN_BUILD_DIR" \
     -DCOBOL_SERDE_BUILD_TESTS=ON \
@@ -185,7 +185,7 @@ if [ "$RUN_ASAN" = "1" ] && [ "$(uname -s)" != "MINGW64_NT"* ]; then
     -DCOBOL_SERDE_BUILD_FIXED=OFF \
     -DCOBOL_SERDE_ENABLE_ASAN=ON \
     -DCOBOL_SERDE_STRICT_LINT=ON \
-    "${CMAKE_EXTRA_ARGS[@]}"
+    ${CMAKE_EXTRA_ARGS[@]+"${CMAKE_EXTRA_ARGS[@]}"}
   cmake --build "$ASAN_BUILD_DIR" -j"$JOBS"
   ctest --test-dir "$ASAN_BUILD_DIR" -R "^test_" --output-on-failure
 fi

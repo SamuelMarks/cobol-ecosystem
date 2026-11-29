@@ -1762,6 +1762,19 @@ static int test_sql_records_ddl_and_rowsets(void) {
   CSRD_CHECK(cobol_serde_type_free(th_ro) == COBOL_SERDE_OK);
   CSRD_CHECK(cobol_serde_type_free(th_rich) == COBOL_SERDE_OK);
   CSRD_CHECK(cobol_serde_type_free(th) == COBOL_SERDE_OK);
+  {
+    cobol_serde_u8_t sbuf[8];
+    cobol_serde_u32_t qlen = 0u;
+    cobol_serde_i32_t is_null_flag = 0;
+    memset(sbuf, 'A', sizeof(sbuf));
+    CSRD_CHECK(cobol_serde_sql_scalar_from_literal(
+                   "NULLX", 5u, COBOL_SERDE_SCALAR_BOOL, 1u, 0u, 0, NULL, sbuf,
+                   1u, &is_null_flag) == COBOL_SERDE_ERR_SQL_SYNTAX);
+    CSRD_CHECK(cobol_serde_sql_scalar_arr_to_pg_array(
+                   COBOL_SERDE_SCALAR_STR, sbuf, 4u, 2u, 0u, 0u, 0, 0, NULL,
+                   NULL, 0u, &qlen) == COBOL_SERDE_ERR_TRUNCATION &&
+               qlen > 0u);
+  }
   return 0;
 }
 

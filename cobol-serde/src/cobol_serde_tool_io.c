@@ -324,23 +324,24 @@ csrd_strip_dot(char *tok, int *out_had_dot) {
  * @brief Checks if `name` matches any entry in `list[0..cnt-1]` (exact or
  * prefix).
  * @param[in] name Identifier to test.
- * @param[in] list Stored names or prefixes.
+ * @param[in] list Flat table of `CSRD_TOK_LEN`-byte stored names or prefixes.
  * @param[in] cnt Active count in `list`.
  * @param[in] prefix_mode Non-zero for prefix match, zero for exact match.
  * @param[out] out_hit Receives 1 on match, else 0.
  * @return `COBOL_SERDE_OK`.
  */
-static COBOL_SERDE_NO_DISCARD cobol_serde_error_t csrd_match_list(
-    const char *name, const char list[CSRD_MAX_META_NAMES][CSRD_TOK_LEN],
-    unsigned int cnt, int prefix_mode, int *out_hit) {
+static COBOL_SERDE_NO_DISCARD cobol_serde_error_t
+csrd_match_list(const char *name, const char *list, unsigned int cnt,
+                int prefix_mode, int *out_hit) {
   unsigned int i;
   cobol_serde_error_t rc = COBOL_SERDE_OK;
   for (i = 0u; i < cnt; i++) {
+    const char *entry = list + (size_t)i * CSRD_TOK_LEN;
     int eq = 0;
     if (prefix_mode) {
-      rc = cobol_serde_keep_err(rc, csrd_starts_ieq(name, list[i], &eq));
+      rc = cobol_serde_keep_err(rc, csrd_starts_ieq(name, entry, &eq));
     } else {
-      rc = cobol_serde_keep_err(rc, csrd_str_ieq(name, list[i], &eq));
+      rc = cobol_serde_keep_err(rc, csrd_str_ieq(name, entry, &eq));
     }
     if (eq) {
       *out_hit = 1;
@@ -1159,8 +1160,8 @@ csrd_tool_check_doc_buf(const char *vpath, unsigned int vpath_len,
           st.pend_typedef = 0;
         } else if (lvl == 1 || lvl == 77) {
           int hit = 0;
-          rc = cobol_serde_keep_err(
-              rc, csrd_match_list(t2, st.rec_names, st.rec_cnt, 0, &hit));
+          rc = cobol_serde_keep_err(rc, csrd_match_list(t2, &st.rec_names[0][0],
+                                                        st.rec_cnt, 0, &hit));
           io_stats->cls_tot++;
           if (st.pend_record || hit) {
             io_stats->cls_cov++;
@@ -1174,7 +1175,7 @@ csrd_tool_check_doc_buf(const char *vpath, unsigned int vpath_len,
         } else {
           int hit = 0;
           rc = cobol_serde_keep_err(
-              rc, csrd_match_list(t2, st.fld_pfxs, st.pfx_cnt, 1, &hit));
+              rc, csrd_match_list(t2, &st.fld_pfxs[0][0], st.pfx_cnt, 1, &hit));
           io_stats->fld_tot++;
           if (st.pend_field || hit) {
             io_stats->fld_cov++;
@@ -1219,8 +1220,9 @@ csrd_tool_check_doc_buf(const char *vpath, unsigned int vpath_len,
             st.pend_section = 0;
           } else if (d1) {
             int hit = 0;
-            rc = cobol_serde_keep_err(
-                rc, csrd_match_list(t1, st.para_names, st.para_cnt, 0, &hit));
+            rc = cobol_serde_keep_err(rc,
+                                      csrd_match_list(t1, &st.para_names[0][0],
+                                                      st.para_cnt, 0, &hit));
             io_stats->fn_tot++;
             if (st.pend_para || hit) {
               io_stats->fn_cov++;
@@ -2350,8 +2352,7 @@ csrd_tool_inst_buf(const char *vpath, unsigned int vpath_len, const char *src,
       rc = cobol_serde_keep_err(rc, csrd_str_ieq(t1, ">>ELSE", &is_el));
       rc = cobol_serde_keep_err(rc, csrd_str_ieq(t1, ">>END-IF", &is_ei));
       if (is_def && t2[0] != '\0' && def_cnt < 16u) {
-        strncpy(def_syms[def_cnt], t2, CSRD_TOK_LEN - 1u);
-        def_syms[def_cnt][CSRD_TOK_LEN - 1u] = '\0';
+        sprintf(def_syms[def_cnt], "%.63s", t2);
         def_cnt++;
       } else if (is_if) {
         unsigned int di;
@@ -2481,7 +2482,7 @@ csrd_tool_inst_buf(const char *vpath, unsigned int vpath_len, const char *src,
       }
       rc = cobol_serde_keep_err(rc, csrd_str_ieq(t2, "SECTION", &is_sec));
       if (area_a && (d1 || is_sec)) {
-        char hdr_line[96];
+        char hdr_line[300];
         rc = cobol_serde_keep_err(rc, csrd_inst_flush_line(&w));
         if (w.is_free) {
           if (is_sec) {

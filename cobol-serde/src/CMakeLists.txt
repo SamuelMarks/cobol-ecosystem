@@ -105,7 +105,7 @@ if(GnuCOBOL_FOUND)
   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/cobol_serde_tool_io.c")
     macro(csrd_add_tool_exe BIN_NAME CBL_SRC EXTRA_CBL)
       if(EXISTS "${PROJECT_SOURCE_DIR}/tools/${CBL_SRC}")
-        set(_tool_out "${COBOL_SERDE_TOOL_BIN_DIR}/${BIN_NAME}")
+        set(_tool_out "${COBOL_SERDE_TOOL_BIN_DIR}/${BIN_NAME}${CMAKE_EXECUTABLE_SUFFIX}")
         set(_tool_args -x -static -free -Wall -Wextra -Werror -Wcall-params
           -I "${PROJECT_SOURCE_DIR}/copybooks/free"
           -o "${_tool_out}"
@@ -116,10 +116,14 @@ if(GnuCOBOL_FOUND)
           list(APPEND _tool_args "${PROJECT_SOURCE_DIR}/tools/${EXTRA_CBL}")
           list(APPEND _tool_deps "${PROJECT_SOURCE_DIR}/tools/${EXTRA_CBL}")
         endif()
-        if(APPLE OR WIN32)
+        if(APPLE)
           list(APPEND _tool_args
             "$<TARGET_FILE:cobol_serde_ffi>"
             "-Q" "-Wl,-rpath,$<TARGET_FILE_DIR:cobol_serde_ffi>"
+          )
+        elseif(WIN32)
+          list(APPEND _tool_args
+            "$<TARGET_LINKER_FILE:cobol_serde_ffi>"
           )
         else()
           list(APPEND _tool_args

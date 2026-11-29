@@ -969,6 +969,11 @@ static int test_decimal_comp3_zoned_and_comp(void) {
     CSRD_CHECK(cobol_serde_comp_unpack_i64(comp, 3u, 1, 1, &iv) ==
                COBOL_SERDE_ERR_INVALID_ARG);
   }
+  {
+    cobol_serde_decimal_t td;
+    CSRD_CHECK(cobol_serde_decimal_from_str("\t12.34", 6u, &td) ==
+               COBOL_SERDE_OK);
+  }
   return 0;
 }
 

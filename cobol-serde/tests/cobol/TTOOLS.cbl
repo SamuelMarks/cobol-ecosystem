@@ -41,16 +41,16 @@ WORKING-STORAGE SECTION.
    VALUE "build-cov/cobol-inst" & X"00".
 *> @record WS-BAD-MAN Null-terminated missing manifest path.
 01 WS-BAD-MAN                           PIC X(48)
-   VALUE "/tmp/csrd_missing_manifest_999.lst" & X"00".
+   VALUE "build-cov/csrd_missing_manifest_999.lst" & X"00".
 *> @record WS-TINY-MAN Null-terminated tiny manifest path.
 01 WS-TINY-MAN                          PIC X(48)
-   VALUE "/tmp/csrd_ttools_tiny.lst" & X"00".
+   VALUE "build-cov/csrd_ttools_tiny.lst" & X"00".
 *> @record WS-TINY-PRB Null-terminated temp probes TSV path.
 01 WS-TINY-PRB                          PIC X(48)
-   VALUE "/tmp/csrd_ttools_probes.tsv" & X"00".
+   VALUE "build-cov/csrd_ttools_probes.tsv" & X"00".
 *> @record WS-TINY-DAT Null-terminated temp hits data path.
 01 WS-TINY-DAT                          PIC X(48)
-   VALUE "/tmp/csrd_ttools_hits.bin" & X"00".
+   VALUE "build-cov/csrd_ttools_hits.bin" & X"00".
 *> @record WS-TINY-FIX Null-terminated temporary tiny fixture path.
 01 WS-TINY-FIX                          PIC X(48)
    VALUE "tools/csrd_tiny_fixture.cbl" & X"00".

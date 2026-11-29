@@ -482,7 +482,7 @@ jobs:
             cc: clang
             run_cov: true
             run_valgrind: false
-          - name: Windows x86_64 | MSYS2 MINGW64 LLP64
+          - name: Windows x86_64 | MSYS2 UCRT64 LLP64
             os: windows-latest
             cc: gcc
             run_cov: false
@@ -506,7 +506,7 @@ jobs:
             build-essential cmake ninja-build gcc clang gnucobol \
             doxygen gcovr valgrind python3-venv python3-pip
           python3 -m venv "${RUNNER_TEMP}/ci-venv"
-          "${RUNNER_TEMP}/ci-venv/bin/python" -m pip install --upgrade pip pytest coverage
+          "${RUNNER_TEMP}/ci-venv/bin/python" -m pip install --upgrade pip libclang pytest coverage
           echo "${RUNNER_TEMP}/ci-venv/bin" >> "${GITHUB_PATH}"
 
       - name: Install macOS dependencies
@@ -519,22 +519,23 @@ jobs:
           brew list cmake >/dev/null 2>&1 || brew install cmake
           brew list gnucobol >/dev/null 2>&1 || brew install gnucobol
           brew list gcovr >/dev/null 2>&1 || brew install gcovr
+          brew list doxygen >/dev/null 2>&1 || brew install doxygen
           python3 -m venv "${RUNNER_TEMP}/ci-venv"
-          "${RUNNER_TEMP}/ci-venv/bin/python" -m pip install --upgrade pip pytest coverage
+          "${RUNNER_TEMP}/ci-venv/bin/python" -m pip install --upgrade pip libclang pytest coverage
           echo "${RUNNER_TEMP}/ci-venv/bin" >> "${GITHUB_PATH}"
 
-      - name: Install Windows MSYS2 MINGW64 toolchain
+      - name: Install Windows MSYS2 UCRT64 toolchain
         if: runner.os == 'Windows'
         uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
+          msystem: UCRT64
           update: true
           install: >-
-            mingw-w64-x86_64-gcc
-            mingw-w64-x86_64-cmake
-            mingw-w64-x86_64-ninja
-            mingw-w64-x86_64-gnucobol
-            mingw-w64-x86_64-python
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-gnucobol
+            mingw-w64-ucrt-x86_64-python
 
       - name: Build & test Static + Shared + 10-Era + Examples + ASan (Linux & macOS)
         if: runner.os != 'Windows'
@@ -554,7 +555,11 @@ jobs:
           python3 -m pytest -q tests/python
           if [ "${RUN_COV}" = "true" ]; then
             ./scripts/run_coverage.sh
-            python3 scripts/update_shields.py --check
+            if [ "${RUNNER_OS}" = "macOS" ]; then
+              python3 scripts/update_shields.py --check
+            else
+              python3 scripts/generate_undercovered.py --doc
+            fi
           else
             cmake -S . -B build-asan -DCOBOL_SERDE_ENABLE_ASAN=ON
             cmake --build build-asan --parallel 4
@@ -574,9 +579,11 @@ jobs:
         working-directory: cobol-serde
         run: |
           set -euo pipefail
+          COB_CFG_WIN="$(cygpath -m "$(dirname "$(command -v cobc)")/../share/gnucobol/config")"
+          export COB_CONFIG_DIR="${COB_CFG_WIN}"
           cmake -S . -B build -G Ninja
           cmake --build build --parallel 4
-          PATH="${PWD}/build/src:${PWD}/build:${PATH}" ctest --test-dir build --output-on-failure
+          PATH="${PWD}/build/src:${PWD}/build/bin:${PWD}/build:${PATH}" ctest --test-dir build --output-on-failure
 
   test-cobol-abstract-http:
     name: "Test [cobol-abstract-http]: ${{ matrix.name }}"
@@ -681,7 +688,7 @@ jobs:
             -DCOBOL_ABSTRACT_HTTP_BUILD_TESTING=ON \
             -DCOBOL_ABSTRACT_HTTP_BUILD_CLI_TOOLS=ON \
             -DCOBOL_ABSTRACT_HTTP_STRICT_LINT=ON \
-            "${EXTRA_ARGS[@]}"
+            ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}
           cmake --build build --parallel 4
           ctest --test-dir build --output-on-failure --parallel 4
           cmake --install build --prefix stage
@@ -707,7 +714,8 @@ jobs:
 
             cmake -S . -B build-valgrind -DCMAKE_BUILD_TYPE=Debug -DCOBOL_ABSTRACT_HTTP_BUILD_TESTING=ON
             cmake --build build-valgrind --parallel 4 --target test_cah_bridge
-            valgrind --leak-check=full --show-leak-kinds=definite,possible --error-exitcode=1 \
+            valgrind --leak-check=full --show-leak-kinds=definite,possible \
+              --suppressions=../c-abstract-http/.valgrind.supp --error-exitcode=1 \
               ./build-valgrind/bin/test_cah_bridge
           fi
 

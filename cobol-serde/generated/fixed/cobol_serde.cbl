@@ -13425,4 +13425,3 @@
            END-CALL
            GOBACK.
        END PROGRAM COBOL-SERDE-LEGACY-RESET.
-

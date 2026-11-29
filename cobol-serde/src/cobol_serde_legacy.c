@@ -1051,8 +1051,8 @@ csrd_disp_write_s64(char *p, size_t width, cobol_serde_i64_t val) {
 COBOL_SERDE_EXPORT COBOL_SERDE_NO_DISCARD cobol_serde_error_t
 cobol_serde_display_dispatch(char *display_buf) {
   cobol_serde_commarea_t ca;
-  cobol_serde_u64_t u;
-  cobol_serde_i64_t s;
+  cobol_serde_u64_t u = 0u;
+  cobol_serde_i64_t s = 0;
   cobol_serde_error_t rc;
   cobol_serde_error_t wrc;
 

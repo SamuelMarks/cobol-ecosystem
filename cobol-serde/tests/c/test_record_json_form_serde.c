@@ -1446,6 +1446,76 @@ static int test_record_arrays_and_form_serde(void) {
   }
 
   CSRD_CHECK(cobol_serde_type_free(th) == COBOL_SERDE_OK);
+  {
+    const char *tab_redef_cpy = "\t01 R.\n"
+                                "\t05 RAW PIC X(8).\n"
+                                "\t05 OVER REDEFINES RAW.\n"
+                                "\t10 SUB.\n"
+                                "\t15 A PIC X(4).\n"
+                                "\t15 B PIC X(4).\n"
+                                "\t05 SCALED-C5 PIC S9(5)V99 COMP-5.\n"
+                                "\t05 NONVC.\n"
+                                "\t49 NONVC-LEN PIC X(2).\n"
+                                "\t49 NONVC-TEXT PIC X(4).\n";
+    const char *vc_arr_cpy = "01 R.\n"
+                             "05 V OCCURS 2 TIMES.\n"
+                             "49 V-LEN PIC S9(4) COMP.\n"
+                             "49 V-TEXT PIC X(4).\n";
+    const char *tag_arr_cpy = "01 R.\n"
+                              "05 MY-TAG PIC X(4) OCCURS 2 TIMES.\n";
+    cobol_serde_type_t *th_extra = NULL;
+    cobol_serde_wire_opts_t w_camel = {COBOL_SERDE_CP_ASCII, 0,
+                                       COBOL_SERDE_ROUND_HALF_UP,
+                                       COBOL_SERDE_CASE_CAMEL};
+    cobol_serde_u8_t tmp_rec[64];
+    cobol_serde_u32_t tmp_cnt = 0u;
+    cobol_serde_u32_t tmp_len = 0u;
+    char tmp_form[128];
+    int oom_step;
+
+    CSRD_CHECK(cobol_serde_type_parse_cpy(
+                   tab_redef_cpy, (cobol_serde_u32_t)strlen(tab_redef_cpy),
+                   COBOL_SERDE_CPY_FREE, NULL, &th_extra) == COBOL_SERDE_OK);
+    CSRD_CHECK(cobol_serde_type_free(th_extra) == COBOL_SERDE_OK);
+    th_extra = NULL;
+
+    CSRD_CHECK(cobol_serde_type_parse_cpy(
+                   vc_arr_cpy, (cobol_serde_u32_t)strlen(vc_arr_cpy),
+                   COBOL_SERDE_CPY_FREE, NULL, &th_extra) == COBOL_SERDE_OK);
+    CSRD_CHECK(cobol_serde_rec_from_json_str(
+                   th_extra, "{\"v\":[null,\"ok\"]}", 17u, NULL, 0, tmp_rec,
+                   (cobol_serde_u32_t)sizeof(tmp_rec), NULL,
+                   0u) == COBOL_SERDE_ERR_NULL_VALUE);
+    CSRD_CHECK(cobol_serde_type_free(th_extra) == COBOL_SERDE_OK);
+    th_extra = NULL;
+
+    CSRD_CHECK(cobol_serde_scalar_arr_from_json_str(
+                   "[true,1]", 8u, COBOL_SERDE_SCALAR_I32, 4u, 9u, 0u, 1, NULL,
+                   tmp_rec, 2u, &tmp_cnt) == COBOL_SERDE_ERR_TYPE_MISMATCH);
+
+    CSRD_CHECK(cobol_serde_type_parse_cpy(
+                   tag_arr_cpy, (cobol_serde_u32_t)strlen(tag_arr_cpy),
+                   COBOL_SERDE_CPY_FREE, &w_camel,
+                   &th_extra) == COBOL_SERDE_OK);
+    memset(tmp_rec, ' ', sizeof(tmp_rec));
+    CSRD_CHECK(cobol_serde_rec_from_form(
+                   th_extra, "my_tag=A&my_tag=B", 17u, &w_camel, 0, tmp_rec,
+                   (cobol_serde_u32_t)sizeof(tmp_rec)) == COBOL_SERDE_OK);
+    for (oom_step = 1; oom_step <= 40; oom_step++) {
+      cobol_serde_error_t frc;
+      CSRD_CHECK(cobol_serde_test_set_alloc_fail_after(oom_step) ==
+                 COBOL_SERDE_OK);
+      frc = cobol_serde_rec_to_form(th_extra, tmp_rec, 8u, &w_camel, tmp_form,
+                                    (cobol_serde_u32_t)sizeof(tmp_form),
+                                    &tmp_len);
+      CSRD_CHECK(cobol_serde_test_set_alloc_fail_after(0) == COBOL_SERDE_OK);
+      if (frc == COBOL_SERDE_OK) {
+        break;
+      }
+      CSRD_CHECK(frc == COBOL_SERDE_ERR_MEMORY);
+    }
+    CSRD_CHECK(cobol_serde_type_free(th_extra) == COBOL_SERDE_OK);
+  }
   return 0;
 }
 

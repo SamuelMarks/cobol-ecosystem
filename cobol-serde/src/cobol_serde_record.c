@@ -2399,7 +2399,8 @@ static COBOL_SERDE_NO_DISCARD cobol_serde_error_t csrd_url_append_enc(
 }
 
 /**
- * @brief Percent-decodes a form-urlencoded slice (`+` -> `' '`, `%XX` -> byte).
+ * @brief Percent-decodes a form-urlencoded slice (`+` -> ASCII space, `%XX` ->
+ * byte).
  *
  * @param[in] s Encoded substring.
  * @param[in] slen Length of `s`.

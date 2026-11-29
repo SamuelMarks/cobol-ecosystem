@@ -1010,4 +1010,3 @@
       *> | @brief Output payload slice buffer (`512` bytes).
       *> @field OUT-BUF C ABI item.
           05 OUT-BUF OCCURS 512 TIMES USAGE BINARY-CHAR SIGNED.
-

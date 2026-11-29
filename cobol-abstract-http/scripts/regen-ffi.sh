@@ -55,6 +55,16 @@ if command -v clang-format >/dev/null 2>&1; then
     "$STAGE_DIR/out/c_abstract_http_cobol_shim.c"
 fi
 
+python3 - "$STAGE_DIR/out" <<'PY'
+import pathlib, sys
+for p in pathlib.Path(sys.argv[1]).iterdir():
+    if p.is_file():
+        data = p.read_bytes()
+        trimmed = data.rstrip(b"\r\n") + b"\n"
+        if trimmed != data:
+            p.write_bytes(trimmed)
+PY
+
 mkdir -p "$REPO_ROOT/generated"
 cp "$STAGE_DIR/out/"* "$REPO_ROOT/generated/"
 

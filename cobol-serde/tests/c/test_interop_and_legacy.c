@@ -1136,6 +1136,16 @@ static int test_commarea_display_and_comm60(void) {
   CSRD_CHECK(memcmp(disp + 12, "0000", 4u) == 0);
   CSRD_CHECK(disp[44] == '-' && disp[96] == '-');
   CSRD_CHECK(cobol_serde_comm60_bind(NULL, 0u) == COBOL_SERDE_OK);
+  {
+    cobol_serde_commarea_t nul_ca;
+    memset(&nul_ca, 0, sizeof(nul_ca));
+    nul_ca.opcode = (cobol_serde_i32_t)COBOL_SERDE_OP_JSON_PARSE;
+    memcpy(nul_ca.in_buf, "{\"a\":1}", 7u);
+    nul_ca.in_len = 0u;
+    CSRD_CHECK(cobol_serde_commarea_dispatch(&nul_ca) == COBOL_SERDE_OK);
+    nul_ca.opcode = (cobol_serde_i32_t)COBOL_SERDE_OP_RESET;
+    CSRD_CHECK(cobol_serde_commarea_dispatch(&nul_ca) == COBOL_SERDE_OK);
+  }
   return 0;
 }
 

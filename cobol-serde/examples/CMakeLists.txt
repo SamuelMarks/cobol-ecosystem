@@ -4,17 +4,21 @@ if(GnuCOBOL_FOUND)
 
   macro(csrd_add_example EX_NAME SRC_REL FMT_FLAG INC_DIR LIB_OBJ PASS_REGEX)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${SRC_REL}")
-      set(_ex_bin "${_csrd_ex_dir}/${EX_NAME}")
+      set(_ex_bin "${_csrd_ex_dir}/${EX_NAME}${CMAKE_EXECUTABLE_SUFFIX}")
       set(_ex_args -x -static ${FMT_FLAG} -Wall -Wextra -Werror -Wcall-params
         -I "${INC_DIR}"
         -o "${_ex_bin}"
         "${CMAKE_CURRENT_SOURCE_DIR}/${SRC_REL}"
         "${LIB_OBJ}"
       )
-      if(APPLE OR WIN32)
+      if(APPLE)
         list(APPEND _ex_args
           "$<TARGET_FILE:cobol_serde_ffi>"
           "-Q" "-Wl,-rpath,$<TARGET_FILE_DIR:cobol_serde_ffi>"
+        )
+      elseif(WIN32)
+        list(APPEND _ex_args
+          "$<TARGET_LINKER_FILE:cobol_serde_ffi>"
         )
       else()
         list(APPEND _ex_args

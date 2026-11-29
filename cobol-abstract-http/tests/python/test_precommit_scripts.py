@@ -629,7 +629,8 @@ class TestRunHooksScript(unittest.TestCase):
                     hooks_mod.stage_cobc_syntax(root), hooks_mod.HookStageError.OK
                 )
 
-            # regen-ffi-check: skip branch, regen fail, git diff fail, git diff ok, no-.git ok
+            # regen-ffi-check: default skip, explicit Windows skip, regen fail,
+            # git diff fail, git diff ok, no-.git ok
             with (
                 mock.patch.dict(os.environ, {"CDD_C_BIN": str(root / "missing-cdd-c")}),
                 redirect_stdout(out),
@@ -649,20 +650,29 @@ class TestRunHooksScript(unittest.TestCase):
             with (
                 mock.patch.dict(os.environ, env_vars),
                 mock.patch("shutil.which", return_value="/bin/bash"),
+                redirect_stdout(out),
+            ):
+                self.assertEqual(
+                    hooks_mod.stage_regen_ffi_check(root, is_windows=True),
+                    hooks_mod.HookStageError.OK,
+                )
+            with (
+                mock.patch.dict(os.environ, env_vars),
+                mock.patch("shutil.which", return_value="/bin/bash"),
             ):
                 with mock.patch.object(hooks_mod, "exec_step", return_value=1):
                     self.assertEqual(
-                        hooks_mod.stage_regen_ffi_check(root),
+                        hooks_mod.stage_regen_ffi_check(root, is_windows=False),
                         hooks_mod.HookStageError.FFI_DRIFT,
                     )
                 with mock.patch.object(hooks_mod, "exec_step", side_effect=[0, 1]):
                     self.assertEqual(
-                        hooks_mod.stage_regen_ffi_check(root),
+                        hooks_mod.stage_regen_ffi_check(root, is_windows=False),
                         hooks_mod.HookStageError.FFI_DRIFT,
                     )
                 with mock.patch.object(hooks_mod, "exec_step", side_effect=[0, 0]):
                     self.assertEqual(
-                        hooks_mod.stage_regen_ffi_check(root),
+                        hooks_mod.stage_regen_ffi_check(root, is_windows=False),
                         hooks_mod.HookStageError.OK,
                     )
                 # Without .git directory
@@ -670,7 +680,7 @@ class TestRunHooksScript(unittest.TestCase):
                 no_git.mkdir()
                 with mock.patch.object(hooks_mod, "exec_step", return_value=0):
                     self.assertEqual(
-                        hooks_mod.stage_regen_ffi_check(no_git),
+                        hooks_mod.stage_regen_ffi_check(no_git, is_windows=False),
                         hooks_mod.HookStageError.OK,
                     )
 

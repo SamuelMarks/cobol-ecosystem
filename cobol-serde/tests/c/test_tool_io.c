@@ -1258,6 +1258,36 @@ static int test_remaining_edge_branches(void) {
              COBOL_SERDE_OK);
   CSRD_CHECK(csrd_tool_check_cov(&cst) == COBOL_SERDE_ERR_SCHEMA_INVALID);
 
+  /* 8. Edge tokens for GCC branch completeness: non-XZUN quote prefix,
+   * missing @return with @subprogram+@errors, single '>', lvl 00, lone 01 */
+  {
+    const char *gcc_edge = ">>SOURCE FORMAT IS FREE\n"
+                           "*> @file edge_gcc.cbl\n"
+                           "*> @module edge_gcc\n"
+                           "*> @brief GCC branch completeness snippet.\n"
+                           "*> @subprogram EDGEGCC Test missing return.\n"
+                           "*> @errors Never.\n"
+                           "IDENTIFICATION DIVISION.\n"
+                           "PROGRAM-ID. EDGEGCC.\n"
+                           "DATA DIVISION.\n"
+                           "WORKING-STORAGE SECTION.\n"
+                           "00 BAD-LVL PIC X(1).\n"
+                           "01\n"
+                           "PROCEDURE DIVISION.\n"
+                           "*> @paragraph P-EDGE Test edge tokens.\n"
+                           "P-EDGE.\n"
+                           "> 1\n"
+                           "    DISPLAY A\"foo\" END-DISPLAY\n"
+                           "    GOBACK.\n"
+                           "END PROGRAM EDGEGCC.\n";
+    csrd_doc_stats_t edge_ds;
+    memset(&edge_ds, 0, sizeof(edge_ds));
+    CSRD_CHECK(csrd_tool_check_doc_buf("cobol/free/edge_gcc.cbl", 23u, gcc_edge,
+                                       (unsigned int)strlen(gcc_edge),
+                                       &edge_ds) ==
+               COBOL_SERDE_ERR_SCHEMA_INVALID);
+  }
+
   CSRD_CHECK(csrd_tool_set_manifest(NULL) == COBOL_SERDE_OK);
   CSRD_CHECK(csrd_cov_set_paths(NULL, NULL) == COBOL_SERDE_OK);
   CSRD_CHECK(csrd_tool_set_quiet(0) == COBOL_SERDE_OK);
