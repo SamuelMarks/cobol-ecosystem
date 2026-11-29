@@ -166,9 +166,9 @@ def test_markdown_policy_and_python_doc_audits(tmp_path: pathlib.Path) -> None:
         == run_hooks.MonorepoHookError.MARKDOWN_DOCS_FAILED
     )
 
-    # Valid root markdown with code blocks, external URLs, anchors, and relative paths
+    # Valid root markdown with CI badge, code blocks, external URLs, anchors, and relative paths
     (root / "README.md").write_text(
-        "# Title\n\n## Quick Start\n\n"
+        f"# Title\n\n{run_hooks.ROOT_CI_BADGE}\n\n## Quick Start\n\n"
         "[Self](#quick-start) [Web](https://example.com) [Doc](USAGE.md#intro)\n"
         "```sh\n[ignored](missing.txt)\n```\n",
         encoding="utf-8",
@@ -176,6 +176,22 @@ def test_markdown_policy_and_python_doc_audits(tmp_path: pathlib.Path) -> None:
     (root / "ARCHITECTURE.md").write_text("# Arch\n", encoding="utf-8")
     (root / "USAGE.md").write_text("# Intro\n", encoding="utf-8")
     assert run_hooks.check_root_markdown(root) == run_hooks.MonorepoHookError.OK
+
+    # Missing CI & Release badge in README.md -> failure
+    (root / "README.md").write_text("# Title\n\nNo badge.\n", encoding="utf-8")
+    assert (
+        run_hooks.check_root_markdown(root)
+        == run_hooks.MonorepoHookError.MARKDOWN_DOCS_FAILED
+    )
+    (root / "README.md").write_text(
+        f"# Title\n\n{run_hooks.ROOT_CI_BADGE}\n", encoding="utf-8"
+    )
+
+    # Real repository README.md retains the CI & Release badge and passes checks
+    assert run_hooks.ROOT_CI_BADGE in (REPO_ROOT / "README.md").read_text(
+        encoding="utf-8"
+    )
+    assert run_hooks.check_root_markdown(REPO_ROOT) == run_hooks.MonorepoHookError.OK
 
     # Unclosed code fence, broken anchor, missing file
     (root / "USAGE.md").write_text(

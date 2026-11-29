@@ -6,6 +6,7 @@
 [![Doc Coverage](https://img.shields.io/badge/doc%20coverage-100%25-brightgreen)](#quality-gates--verification)
 [![Test Coverage](https://img.shields.io/badge/test%20coverage-100%25%20(fn%2C%20line%2C%20branch)-brightgreen)](#quality-gates--verification)
 [![License](https://img.shields.io/badge/license-Apache--2.0%20OR%20MIT-blue)](#license)
+[![CI & Release](https://github.com/SamuelMarks/cobol-ecosystem/actions/workflows/ci.yml/badge.svg)](https://github.com/SamuelMarks/cobol-ecosystem/actions/workflows/ci.yml)
 
 **`cobol-ecosystem`** is a unified monorepo of four production-grade, zero-panic, strongly-typed COBOL SDKs, code generators, and ISO C89 FFI bridges that bring **JSON/OpenAPI schema code generation**, **lossless multi-format serialization**, **HTTP/1.1–3, OAuth 2.0, WebSockets, SSE & async concurrency**, and **multi-driver relational ORM persistence** to **every standardized generation of COBOL (`COBOL-60` through `COBOL-2023`)**—plus strict **IBM Enterprise COBOL** (`-std=ibm-strict`) and **Micro Focus COBOL** (`-std=mf-strict`).
 

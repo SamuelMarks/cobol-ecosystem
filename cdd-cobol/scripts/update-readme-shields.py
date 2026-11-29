@@ -313,12 +313,12 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument(
         "--doc",
         action="store_true",
-        help="Add or update the '% doc coverage' shield.",
+        help="Add or update the '%% doc coverage' shield.",
     )
     parser.add_argument(
         "--test",
         action="store_true",
-        help="Add or update the '% test coverage' shield.",
+        help="Add or update the '%% test coverage' shield.",
     )
     parser.add_argument(
         "--readme",

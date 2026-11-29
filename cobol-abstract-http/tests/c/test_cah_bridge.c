@@ -21,7 +21,10 @@
 #include <stdlib.h>
 #include <string.h>
 #ifdef _WIN32
-#include <io.h>
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
 #define CAH_TEST_CB_EXPORT __declspec(dllexport)
 #else
 #include <unistd.h>
@@ -500,11 +503,36 @@ static void test_live_http_oauth2_ws_sse_modality_comm60(uint16_t port) {
   int f;
   c_abstract_http_error_t ign_rc;
 
+  memset(&cfg_h, 0, sizeof(cfg_h));
+  memset(&cli_h, 0, sizeof(cli_h));
+  memset(&req_h, 0, sizeof(req_h));
+  memset(&res_h, 0, sizeof(res_h));
+  memset(&hdr_h, 0, sizeof(hdr_h));
+  memset(&jar_h, 0, sizeof(jar_h));
+  memset(&prt_h, 0, sizeof(prt_h));
+  memset(&mul_h, 0, sizeof(mul_h));
+  memset(&fut_h, 0, sizeof(fut_h));
+  memset(&ws_h, 0, sizeof(ws_h));
+  memset(&sse_h, 0, sizeof(sse_h));
+  memset(&loop_h, 0, sizeof(loop_h));
+  memset(&mtx_h, 0, sizeof(mtx_h));
+  memset(&cnd_h, 0, sizeof(cnd_h));
+  memset(&pol_h, 0, sizeof(pol_h));
+  memset(&tls_h, 0, sizeof(tls_h));
+  memset(&cor_h, 0, sizeof(cor_h));
+  memset(&bus_h, 0, sizeof(bus_h));
+  memset(&act_h, 0, sizeof(act_h));
+  memset(&pip_h, 0, sizeof(pip_h));
+  memset(&prc_h, 0, sizeof(prc_h));
+  memset(&cmp_h, 0, sizeof(cmp_h));
+  memset(&p2c_h, 0, sizeof(p2c_h));
+  memset(&c2p_h, 0, sizeof(c2p_h));
+
   CHECK(cah_ffi_global_init(&err) == C_ABSTRACT_HTTP_SUCCESS);
   CHECK(cah_ffi_config_create(&cfg_h, &err) == C_ABSTRACT_HTTP_SUCCESS);
 
   for (f = 1; f <= 18; f++) {
-    v64 = (f == 1 || f == 2) ? 5000 : 1;
+    v64 = ((f >= 1 && f <= 4) || f == 14) ? 5000 : 1;
     ign_rc = cah_ffi_config_int_prop(&cfg_h, 1, f, &v64, &err);
     ign_rc = cah_ffi_config_int_prop(&cfg_h, 0, f, &v64, &err);
   }
@@ -2210,11 +2238,11 @@ static void test_oom_countdown_sweep(uint16_t port) {
     ign_rc =
         abstract_http_ipc_write(pp->write_handle, &fake_len, sizeof(fake_len));
 #ifdef _WIN32
-    _close((int)(intptr_t)pp->write_handle);
+    (void)CloseHandle((HANDLE)pp->write_handle);
 #else
-    close((int)(intptr_t)pp->write_handle);
+    (void)close((int)(intptr_t)pp->write_handle);
 #endif
-    pp->write_handle = (void *)(intptr_t)-1;
+    pp->write_handle = NULL;
     CHECK(cah_ffi_modality_op(5, 4, &pip_h, NULL, NULL, NULL, NULL, &d2, b2,
                               &err) != C_ABSTRACT_HTTP_SUCCESS);
     CHECK(cah_ffi_modality_op(5, 4, &pip_h, NULL, NULL, NULL, NULL, &d2, b2,

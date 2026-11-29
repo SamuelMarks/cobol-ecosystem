@@ -200,7 +200,7 @@ def main() -> int:
         description="Audit 100% doc/test coverage and generate UNDERCOVERED.md."
     )
     parser.add_argument(
-        "--doc", action="store_true", help="Run 100% doc coverage audit"
+        "--doc", action="store_true", help="Run 100%% doc coverage audit"
     )
     parser.add_argument("--root", default=".", help="Repository root directory")
     parser.add_argument(

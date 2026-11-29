@@ -924,7 +924,7 @@ static void *oauth_redir_worker(void *arg) {
   int port = is_eof ? (raw_port - 100000) : (is_err ? (-raw_port) : raw_port);
   int attempt;
   free(arg);
-  for (attempt = 0; attempt < 40; attempt++) {
+  for (attempt = 0; attempt < 200; attempt++) {
     cah_sock_t s;
     struct sockaddr_in a;
 #ifdef _WIN32

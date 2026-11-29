@@ -55,6 +55,12 @@ ROOT_MARKDOWN_FILES: tuple[str, ...] = (
     "USAGE.md",
 )
 
+ROOT_CI_BADGE: str = (
+    "[![CI & Release]"
+    "(https://github.com/SamuelMarks/cobol-ecosystem/actions/workflows/ci.yml/badge.svg)]"
+    "(https://github.com/SamuelMarks/cobol-ecosystem/actions/workflows/ci.yml)"
+)
+
 COBOL_SERDE_FIXED_TARGETS: tuple[str, ...] = (
     "generated/fixed",
     "copybooks/fixed",
@@ -253,7 +259,7 @@ def gh_slug(text: str) -> str:
 
 
 def check_root_markdown(root: pathlib.Path) -> MonorepoHookError:
-    """Verify root Markdown links, heading anchors, and fenced code blocks.
+    """Verify root Markdown links, anchors, fences, and the CI & Release badge.
 
     Args:
         root: Monorepo root directory.
@@ -268,7 +274,10 @@ def check_root_markdown(root: pathlib.Path) -> MonorepoHookError:
         if not fpath.is_file():
             errors.append(f"{fname}: missing root documentation file")
             continue
-        lines = fpath.read_text(encoding="utf-8").splitlines()
+        content = fpath.read_text(encoding="utf-8")
+        if fname == "README.md" and ROOT_CI_BADGE not in content:
+            errors.append(f"{fname}: missing CI & Release workflow badge")
+        lines = content.splitlines()
         slugs: set[str] = set()
         in_code = False
         for line in lines:
